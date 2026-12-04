@@ -215,6 +215,41 @@ verifica('Analizzatore: contenitore della pagina presente', str_contains($analiz
 verifica('Analizzatore: titolo accessibile dell\'iframe', str_contains($analizzatore, 'title="Pagina da analizzare"'));
 verifica('Analizzatore: errore URL in italiano presente', str_contains($analizzatore, 'non è una pagina locale'));
 
+$comandiItaliani = [
+    'comando-copia' => 'Copia',
+    'comando-taglia' => 'Taglia',
+    'comando-incolla' => 'Incolla',
+    'comando-cancella' => 'Cancella',
+];
+
+foreach ($comandiItaliani as $idComando => $etichettaComando) {
+    verifica(
+        'Analizzatore: comando ' . $etichettaComando . ' presente con etichetta italiana',
+        str_contains($analizzatore, 'id="' . $idComando . '"')
+            && str_contains($analizzatore, '>' . $etichettaComando . '</button>')
+    );
+}
+
+verifica(
+    'Analizzatore: zona di destinazione per Incolla',
+    str_contains($analizzatore, 'id="zona-incolla"')
+        && str_contains($analizzatore, '<select')
+        && str_contains($analizzatore, 'foreach (zone_spostamento() as $zona)')
+);
+verifica(
+    'Analizzatore: riepilogo di selezione, comando e appunti',
+    str_contains($analizzatore, 'class="comandi-selezione"')
+        && str_contains($analizzatore, 'class="comandi-attivo"')
+        && str_contains($analizzatore, 'class="comandi-appunti"')
+        && str_contains($analizzatore, 'class="comandi-risultato"')
+        && str_contains($analizzatore, 'aria-live="polite"')
+);
+verifica(
+    'Analizzatore: istruzioni per copiare, tagliare, incollare e cancellare',
+    str_contains($analizzatore, 'Per copiare, tagliare o cancellare')
+        && str_contains($analizzatore, 'Per incollare')
+);
+
 $paginaProva = (string) file_get_contents(percorso($radice, 'pagine-prova/base.html'));
 verifica('Pagina di prova: titolo presente', str_contains($paginaProva, '<h1'));
 verifica('Pagina di prova: collegamento presente', str_contains($paginaProva, '<a '));
@@ -255,6 +290,37 @@ verifica('Esiste la funzione elementi_spostabili', function_exists('elementi_spo
 verifica('Esiste la funzione zona_spostamento_valida', function_exists('zona_spostamento_valida'));
 verifica('Esiste la funzione elemento_spostabile_valido', function_exists('elemento_spostabile_valido'));
 verifica('Esiste la funzione salva_spostamento', function_exists('salva_spostamento'));
+verifica('Esiste la funzione tipi_azione_validi', function_exists('tipi_azione_validi'));
+verifica('Esiste la funzione tipo_azione_valido', function_exists('tipo_azione_valido'));
+verifica('Esiste la funzione stato_appunti', function_exists('stato_appunti'));
+verifica('Esiste la funzione stato_cancellato', function_exists('stato_cancellato'));
+verifica('Esiste la funzione salva_copia', function_exists('salva_copia'));
+verifica('Esiste la funzione salva_taglio', function_exists('salva_taglio'));
+verifica('Esiste la funzione salva_incolla', function_exists('salva_incolla'));
+verifica('Esiste la funzione salva_cancellazione', function_exists('salva_cancellazione'));
+
+if (function_exists('tipi_azione_validi')) {
+    verifica(
+        'Tipi di azione previsti',
+        tipi_azione_validi() === ['font', 'bottone', 'colore', 'sposta', 'copia', 'taglia', 'incolla', 'cancella']
+    );
+}
+
+if (function_exists('tipo_azione_valido')) {
+    verifica('Tipo copia riconosciuto', tipo_azione_valido('copia'));
+    verifica('Tipo taglia riconosciuto', tipo_azione_valido('taglia'));
+    verifica('Tipo incolla riconosciuto', tipo_azione_valido('incolla'));
+    verifica('Tipo cancella riconosciuto', tipo_azione_valido('cancella'));
+    verifica('Tipo non previsto rifiutato', !tipo_azione_valido('elimina'));
+}
+
+if (function_exists('stato_appunti')) {
+    verifica('Stato degli appunti leggibile', stato_appunti() === 'Appunti');
+}
+
+if (function_exists('stato_cancellato')) {
+    verifica('Stato della cancellazione leggibile', stato_cancellato() === 'Cancellato');
+}
 
 if (function_exists('zone_spostamento')) {
     verifica('Zone di spostamento previste', zone_spostamento() === ['Zona alta', 'Zona bassa']);
@@ -414,6 +480,50 @@ verifica(
     str_contains($jsEditor, "'sposta'") && str_contains($jsEditor, 'salvaSpostamento')
 );
 verifica('Editor JS: aggiorna lo stato del movimento', str_contains($jsEditor, '.stato-movimento'));
+verifica(
+    'Editor JS: gestisce copia, taglia, incolla e cancella',
+    str_contains($jsEditor, 'eseguiCopia')
+        && str_contains($jsEditor, 'eseguiTaglia')
+        && str_contains($jsEditor, 'eseguiIncolla')
+        && str_contains($jsEditor, 'eseguiCancella')
+        && str_contains($jsEditor, "'copia'")
+        && str_contains($jsEditor, "'taglia'")
+        && str_contains($jsEditor, "'incolla'")
+        && str_contains($jsEditor, "'cancella'")
+);
+verifica(
+    'Editor JS: conserva gli appunti tra copia e incolla',
+    str_contains($jsEditor, 'let appunti')
+        && str_contains($jsEditor, 'appunti.nodo.cloneNode')
+        && str_contains($jsEditor, 'appunti.operazione')
+);
+verifica(
+    'Editor JS: messaggio chiaro con appunti vuoti',
+    str_contains($jsEditor, 'nulla da incollare')
+        && str_contains($jsEditor, 'Prima copia o taglia un oggetto')
+);
+verifica(
+    'Editor JS: richiede una zona di destinazione per incollare',
+    str_contains($jsEditor, 'Scegli una zona di destinazione prima di incollare')
+);
+verifica(
+    'Editor JS: messaggi chiari senza oggetto selezionato',
+    str_contains($jsEditor, 'Prima seleziona un oggetto da copiare')
+        && str_contains($jsEditor, 'Prima seleziona un oggetto da tagliare')
+        && str_contains($jsEditor, 'Prima seleziona un oggetto da cancellare')
+);
+verifica(
+    'Editor JS: ripristina l\'oggetto se il salvataggio fallisce',
+    substr_count($jsEditor, 'contenitore.insertBefore') >= 2
+        && str_contains($jsEditor, 'contenitore.removeChild(nuovo)')
+);
+verifica(
+    'Editor JS: aggiorna selezione, comando attivo e appunti',
+    str_contains($jsEditor, '.comandi-selezione')
+        && str_contains($jsEditor, '.comandi-attivo')
+        && str_contains($jsEditor, '.comandi-appunti')
+        && str_contains($jsEditor, '.comandi-risultato')
+);
 
 $cssBase = (string) file_get_contents(percorso($radice, 'pagine-prova/base.css'));
 foreach (['--font-size', '--button-size', '--colore-testo', '--colore-sfondo', '--colore-elemento'] as $variabile) {
@@ -425,6 +535,14 @@ verifica(
 );
 verifica('CSS pagina di prova: oggetti trascinabili', str_contains($cssBase, 'touch-action: none'));
 verifica('CSS pagina di prova: pulsante Metti qui', str_contains($cssBase, '.metti-qui'));
+
+$cssStile = (string) file_get_contents(percorso($radice, 'css/stile.css'));
+verifica('CSS analizzatore: comandi degli oggetti', str_contains($cssStile, '.comandi-oggetto'));
+verifica('CSS analizzatore: comandi alti almeno 44 px', str_contains($cssStile, '.comando-oggetto') && str_contains($cssStile, 'min-height: 44px'));
+verifica('CSS analizzatore: tocco senza doppio zoom', str_contains($cssStile, 'touch-action: manipulation'));
+verifica('CSS analizzatore: comandi su due colonne a 360 px', str_contains($cssStile, 'grid-template-columns: repeat(2, minmax(0, 1fr))'));
+verifica('CSS analizzatore: Cancella separato dagli altri comandi', str_contains($cssStile, '.comando-oggetto[data-comando="incolla"]') && str_contains($cssStile, '.comando-pericoloso'));
+verifica('CSS analizzatore: messaggi dei comandi leggibili', str_contains($cssStile, '.stato-comandi') && str_contains($cssStile, '.comandi-risultato'));
 
 try {
     $pdoTest = prepara_database_test($radice);
@@ -493,6 +611,84 @@ try {
         $spostamentoRifiutato = true;
     }
     verifica('Spostamento verso la stessa zona rifiutato dal salvataggio', $spostamentoRifiutato);
+
+    $idCopia = salva_copia($pdoTest, $idSessione, 'immagine', 'Zona alta');
+    $stmtCopia = $pdoTest->prepare(
+        'SELECT tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmtCopia->execute([':id' => $idCopia]);
+    $copia = $stmtCopia->fetch() ?: [];
+
+    verifica('Copia salvata e riletta', $copia !== []);
+    verifica('Copia: tipo salvato', ($copia['tipo'] ?? null) === 'copia');
+    verifica('Copia: elemento salvato', ($copia['elemento'] ?? null) === 'immagine');
+    verifica('Copia: zona di partenza salvata', ($copia['valore_prima'] ?? null) === 'Zona alta');
+    verifica('Copia: stato degli appunti salvato', ($copia['valore_dopo'] ?? null) === stato_appunti());
+    verifica('Copia: dettaglio leggibile', str_contains((string) ($copia['dettaglio'] ?? ''), 'immagine'));
+    verifica('Copia: ora presente', !empty($copia['ora']));
+
+    $idTaglio = salva_taglio($pdoTest, $idSessione, 'bottone', 'Zona alta');
+    $stmtTaglio = $pdoTest->prepare(
+        'SELECT tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmtTaglio->execute([':id' => $idTaglio]);
+    $taglio = $stmtTaglio->fetch() ?: [];
+
+    verifica('Taglio salvato e riletto', $taglio !== []);
+    verifica('Taglio: tipo salvato', ($taglio['tipo'] ?? null) === 'taglia');
+    verifica('Taglio: elemento salvato', ($taglio['elemento'] ?? null) === 'bottone');
+    verifica('Taglio: zona di partenza salvata', ($taglio['valore_prima'] ?? null) === 'Zona alta');
+    verifica('Taglio: stato degli appunti salvato', ($taglio['valore_dopo'] ?? null) === stato_appunti());
+    verifica('Taglio: ora presente', !empty($taglio['ora']));
+
+    $idIncolla = salva_incolla($pdoTest, $idSessione, 'bottone', 'Zona bassa');
+    $stmtIncolla = $pdoTest->prepare(
+        'SELECT tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmtIncolla->execute([':id' => $idIncolla]);
+    $incolla = $stmtIncolla->fetch() ?: [];
+
+    verifica('Incolla salvato e riletto', $incolla !== []);
+    verifica('Incolla: tipo salvato', ($incolla['tipo'] ?? null) === 'incolla');
+    verifica('Incolla: elemento salvato', ($incolla['elemento'] ?? null) === 'bottone');
+    verifica('Incolla: appunti salvati come valore prima', ($incolla['valore_prima'] ?? null) === stato_appunti());
+    verifica('Incolla: zona di destinazione salvata', ($incolla['valore_dopo'] ?? null) === 'Zona bassa');
+    verifica('Incolla: dettaglio leggibile', str_contains((string) ($incolla['dettaglio'] ?? ''), 'Zona bassa'));
+    verifica('Incolla: ora presente', !empty($incolla['ora']));
+
+    $idCancella = salva_cancellazione($pdoTest, $idSessione, 'video', 'Zona bassa');
+    $stmtCancella = $pdoTest->prepare(
+        'SELECT tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmtCancella->execute([':id' => $idCancella]);
+    $cancella = $stmtCancella->fetch() ?: [];
+
+    verifica('Cancellazione salvata e riletta', $cancella !== []);
+    verifica('Cancellazione: tipo salvato', ($cancella['tipo'] ?? null) === 'cancella');
+    verifica('Cancellazione: elemento salvato', ($cancella['elemento'] ?? null) === 'video');
+    verifica('Cancellazione: zona di partenza salvata', ($cancella['valore_prima'] ?? null) === 'Zona bassa');
+    verifica('Cancellazione: stato salvato come valore dopo', ($cancella['valore_dopo'] ?? null) === stato_cancellato());
+    verifica('Cancellazione: ora presente', !empty($cancella['ora']));
+
+    $copiaRifiutata = false;
+    try {
+        salva_copia($pdoTest, $idSessione, 'testo', 'Zona alta');
+    } catch (InvalidArgumentException $e) {
+        $copiaRifiutata = true;
+    }
+    verifica('Copia di un elemento non valido rifiutata dal salvataggio', $copiaRifiutata);
+
+    $incollaRifiutato = false;
+    try {
+        salva_incolla($pdoTest, $idSessione, 'immagine', 'Zona inesistente');
+    } catch (InvalidArgumentException $e) {
+        $incollaRifiutato = true;
+    }
+    verifica('Incolla verso una zona non valida rifiutato dal salvataggio', $incollaRifiutato);
 } catch (Throwable $e) {
     verifica('Database di test disponibile', false);
     echo '  Dettaglio: ' . $e->getMessage() . "\n";
@@ -551,6 +747,54 @@ foreach ($casiApiAzione as $indice => [$post, $fraseAttesa]) {
     verifica(
         'API azione: nessun avviso PHP per valore non valido (caso ' . ($indice + 1) . ')',
         trim($rispostaApiValore['errore']) === ''
+    );
+}
+
+$casiApiOperazioni = [
+    [
+        'tipo non previsto',
+        ['sessione_id' => '1', 'tipo' => 'elimina', 'elemento' => 'immagine'],
+        'non è previsto',
+    ],
+    [
+        'copia di un elemento non valido',
+        ['sessione_id' => '1', 'tipo' => 'copia', 'elemento' => 'testo', 'valore_prima' => 'Zona alta'],
+        'elemento',
+    ],
+    [
+        'copia da una zona non valida',
+        ['sessione_id' => '1', 'tipo' => 'copia', 'elemento' => 'immagine', 'valore_prima' => 'Zona inesistente'],
+        'zona',
+    ],
+    [
+        'incolla senza appunti',
+        ['sessione_id' => '1', 'tipo' => 'incolla', 'elemento' => 'immagine', 'valore_prima' => '', 'valore_dopo' => 'Zona alta'],
+        'appunti',
+    ],
+    [
+        'incolla verso una zona non valida',
+        ['sessione_id' => '1', 'tipo' => 'incolla', 'elemento' => 'immagine', 'valore_prima' => 'Appunti', 'valore_dopo' => 'Zona inesistente'],
+        'zona',
+    ],
+    [
+        'cancellazione da una zona non valida',
+        ['sessione_id' => '1', 'tipo' => 'cancella', 'elemento' => 'video', 'valore_prima' => 'Zona inesistente'],
+        'zona',
+    ],
+];
+
+foreach ($casiApiOperazioni as [$descrizione, $post, $fraseAttesa]) {
+    $rispostaApiOperazione = esegui_api_cli($radice, 'api/azione.php', $post);
+    $jsonOperazione = json_decode($rispostaApiOperazione['uscita'], true);
+    verifica(
+        'API operazioni: ' . $descrizione . ' rifiutato',
+        is_array($jsonOperazione)
+            && ($jsonOperazione['ok'] ?? null) === false
+            && str_contains((string) ($jsonOperazione['errore'] ?? ''), $fraseAttesa)
+    );
+    verifica(
+        'API operazioni: nessun avviso PHP per ' . $descrizione,
+        trim($rispostaApiOperazione['errore']) === ''
     );
 }
 

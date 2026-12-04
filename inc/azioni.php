@@ -72,6 +72,26 @@ function elemento_spostabile_valido(string $elemento): bool
     return in_array($elemento, elementi_spostabili(), true);
 }
 
+function tipi_azione_validi(): array
+{
+    return ['font', 'bottone', 'colore', 'sposta', 'copia', 'taglia', 'incolla', 'cancella'];
+}
+
+function tipo_azione_valido(string $tipo): bool
+{
+    return in_array($tipo, tipi_azione_validi(), true);
+}
+
+function stato_appunti(): string
+{
+    return 'Appunti';
+}
+
+function stato_cancellato(): string
+{
+    return 'Cancellato';
+}
+
 function salva_spostamento(
     PDO $pdo,
     int $sessioneId,
@@ -99,5 +119,105 @@ function salva_spostamento(
         $zonaPartenza,
         $zonaArrivo,
         'Spostato da ' . $zonaPartenza . ' a ' . $zonaArrivo
+    );
+}
+
+function salva_copia(
+    PDO $pdo,
+    int $sessioneId,
+    string $elemento,
+    string $zonaOrigine
+): int {
+    if (!elemento_spostabile_valido($elemento)) {
+        throw new InvalidArgumentException('L\'elemento da copiare non è valido. Usa immagine, bottone o video.');
+    }
+
+    if (!zona_spostamento_valida($zonaOrigine)) {
+        throw new InvalidArgumentException('La zona di partenza non è valida.');
+    }
+
+    return salva_azione(
+        $pdo,
+        $sessioneId,
+        'copia',
+        $elemento,
+        $zonaOrigine,
+        stato_appunti(),
+        'Copiato ' . $elemento . ' da ' . $zonaOrigine . ' negli appunti'
+    );
+}
+
+function salva_taglio(
+    PDO $pdo,
+    int $sessioneId,
+    string $elemento,
+    string $zonaOrigine
+): int {
+    if (!elemento_spostabile_valido($elemento)) {
+        throw new InvalidArgumentException('L\'elemento da tagliare non è valido. Usa immagine, bottone o video.');
+    }
+
+    if (!zona_spostamento_valida($zonaOrigine)) {
+        throw new InvalidArgumentException('La zona di partenza non è valida.');
+    }
+
+    return salva_azione(
+        $pdo,
+        $sessioneId,
+        'taglia',
+        $elemento,
+        $zonaOrigine,
+        stato_appunti(),
+        'Tagliato ' . $elemento . ' da ' . $zonaOrigine . ' negli appunti'
+    );
+}
+
+function salva_incolla(
+    PDO $pdo,
+    int $sessioneId,
+    string $elemento,
+    string $zonaDestinazione
+): int {
+    if (!elemento_spostabile_valido($elemento)) {
+        throw new InvalidArgumentException('L\'elemento da incollare non è valido. Usa immagine, bottone o video.');
+    }
+
+    if (!zona_spostamento_valida($zonaDestinazione)) {
+        throw new InvalidArgumentException('La zona di destinazione non è valida.');
+    }
+
+    return salva_azione(
+        $pdo,
+        $sessioneId,
+        'incolla',
+        $elemento,
+        stato_appunti(),
+        $zonaDestinazione,
+        'Incollato ' . $elemento . ' in ' . $zonaDestinazione
+    );
+}
+
+function salva_cancellazione(
+    PDO $pdo,
+    int $sessioneId,
+    string $elemento,
+    string $zonaOrigine
+): int {
+    if (!elemento_spostabile_valido($elemento)) {
+        throw new InvalidArgumentException('L\'elemento da cancellare non è valido. Usa immagine, bottone o video.');
+    }
+
+    if (!zona_spostamento_valida($zonaOrigine)) {
+        throw new InvalidArgumentException('La zona dell\'elemento da cancellare non è valida.');
+    }
+
+    return salva_azione(
+        $pdo,
+        $sessioneId,
+        'cancella',
+        $elemento,
+        $zonaOrigine,
+        stato_cancellato(),
+        'Cancellato ' . $elemento . ' da ' . $zonaOrigine
     );
 }

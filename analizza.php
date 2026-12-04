@@ -89,6 +89,28 @@ function h(string $valore): string
                     <h2 id="titolo-editor">Modifica la pagina</h2>
                     <p class="aiuto">La pagina cambia subito. Ogni modifica viene salvata nel report.</p>
                     <p class="aiuto">Per spostare un oggetto: trascinalo in una zona, oppure selezionalo e premi "Metti qui".</p>
+                    <p class="aiuto">Per copiare, tagliare o cancellare: seleziona un oggetto nella pagina. Per incollare: copia o taglia, scegli la zona di destinazione e premi "Incolla".</p>
+                    <div class="comandi-oggetto" role="group" aria-label="Copia, taglia, incolla e cancella l'oggetto selezionato">
+                        <button type="button" id="comando-copia" class="comando-oggetto" data-comando="copia">Copia</button>
+                        <button type="button" id="comando-taglia" class="comando-oggetto" data-comando="taglia">Taglia</button>
+                        <button type="button" id="comando-incolla" class="comando-oggetto" data-comando="incolla">Incolla</button>
+                        <button type="button" id="comando-cancella" class="comando-oggetto comando-pericoloso" data-comando="cancella">Cancella</button>
+                    </div>
+                    <div class="campo-zona">
+                        <label for="zona-incolla">Zona di destinazione per Incolla</label>
+                        <select id="zona-incolla" name="zona_incolla">
+                            <option value="">Scegli una zona</option>
+                            <?php foreach (zone_spostamento() as $zona): ?>
+                                <option value="<?= h($zona) ?>"><?= h($zona) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="stato-comandi" role="status" aria-live="polite">
+                        <p class="comandi-selezione">Nessun oggetto selezionato.</p>
+                        <p class="comandi-attivo">Comando attivo: nessuno.</p>
+                        <p class="comandi-appunti">Appunti vuoti.</p>
+                        <p class="comandi-risultato">Seleziona un oggetto nella pagina per iniziare.</p>
+                    </div>
                     <div class="controlli-griglia">
                         <div class="controllo">
                             <label for="controllo-font">Grandezza del testo</label>

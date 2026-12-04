@@ -51,6 +51,21 @@ document.addEventListener('DOMContentLoaded', () => {
         },
     ];
 
+    const comandi = {
+        copia: document.getElementById('comando-copia'),
+        taglia: document.getElementById('comando-taglia'),
+        incolla: document.getElementById('comando-incolla'),
+        cancella: document.getElementById('comando-cancella'),
+    };
+    const selezioneComandi = document.querySelector('.comandi-selezione');
+    const appuntiComandi = document.querySelector('.comandi-appunti');
+    const attivoComandi = document.querySelector('.comandi-attivo');
+    const risultatoComandi = document.querySelector('.comandi-risultato');
+    const selettoreZona = document.getElementById('zona-incolla');
+    const statoAppunti = 'Appunti';
+    const statoCancellato = 'Cancellato';
+    let ultimoErrore = '';
+
     let inizializzato = false;
 
     function inizia() {
@@ -68,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         inizializzato = true;
         configura(documento.documentElement);
-        configuraSpostamento(documento);
+        configuraPagina(documento);
     }
 
     function valoreCorrente(proprieta, radice) {
@@ -90,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function inviaAzione(dati, messaggioSuccesso) {
+        ultimoErrore = '';
         if (stato) {
             stato.textContent = 'Salvataggio in corso…';
         }
@@ -112,8 +128,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             return true;
         } catch (errore) {
+            ultimoErrore = errore instanceof Error && errore.message !== ''
+                ? errore.message
+                : 'Errore durante il salvataggio.';
             if (stato) {
-                stato.textContent = 'Non è stato possibile salvare la modifica. Riprova.';
+                stato.textContent = 'Non è stato possibile salvare la modifica. ' + ultimoErrore;
             }
             console.error('Salvataggio azione non riuscito:', errore);
             return false;
@@ -138,6 +157,16 @@ document.addEventListener('DOMContentLoaded', () => {
             valore_prima: zonaPartenza,
             valore_dopo: zonaArrivo,
         }, 'Spostamento salvato.');
+    }
+
+    function salvaOperazione(tipo, elemento, prima, dopo, messaggio) {
+        return inviaAzione({
+            sessione_id: sessioneId,
+            tipo: tipo,
+            elemento: elemento,
+            valore_prima: prima,
+            valore_dopo: dopo,
+        }, messaggio);
     }
 
     function configura(radice) {
@@ -176,8 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function configuraSpostamento(documento) {
-        const oggetti = Array.from(documento.querySelectorAll('.oggetto[data-elemento]'));
+    function configuraPagina(documento) {
         const zone = Array.from(documento.querySelectorAll('.zona[data-zona]'));
         const statoMovimento = documento.querySelector('.stato-movimento');
         let selezionato = null;
@@ -186,10 +214,45 @@ document.addEventListener('DOMContentLoaded', () => {
         let toccoAttivo = false;
         let ignoraClick = false;
         let timerClick = null;
+        let appunti = null;
+        let comandoAttivo = '';
+        let occupato = false;
+        const oggettiPronti = new WeakSet();
+
+        function oggettiPagina() {
+            return Array.from(documento.querySelectorAll('.oggetto[data-elemento]'));
+        }
 
         function annuncia(testo) {
             if (statoMovimento) {
                 statoMovimento.textContent = testo;
+            }
+        }
+
+        function annunciaComandi(testo) {
+            if (risultatoComandi) {
+                risultatoComandi.textContent = testo;
+            }
+            annuncia(testo);
+        }
+
+        function aggiornaRiepilogo() {
+            if (selezioneComandi) {
+                selezioneComandi.textContent = selezionato
+                    ? 'Selezionato: ' + etichetta(selezionato) + '.'
+                    : 'Nessun oggetto selezionato.';
+            }
+
+            if (attivoComandi) {
+                attivoComandi.textContent = comandoAttivo === ''
+                    ? 'Comando attivo: nessuno.'
+                    : 'Comando attivo: ' + comandoAttivo + '.';
+            }
+
+            if (appuntiComandi) {
+                appuntiComandi.textContent = appunti
+                    ? 'Appunti: ' + appunti.etichetta + ' (' + appunti.operazione + ').'
+                    : 'Appunti vuoti.';
             }
         }
 
@@ -206,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         function aggiornaInterfaccia() {
-            oggetti.forEach((oggetto) => {
+            oggettiPagina().forEach((oggetto) => {
                 oggetto.classList.toggle('selezionato', oggetto === selezionato);
             });
 
@@ -219,22 +282,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     pulsante.disabled = !destinazione;
                 }
             });
+
+            aggiornaRiepilogo();
         }
 
         function seleziona(oggetto) {
             selezionato = selezionato === oggetto ? null : oggetto;
+            comandoAttivo = '';
             aggiornaInterfaccia();
 
             if (!selezionato) {
-                annuncia('Nessun oggetto selezionato.');
+                annunciaComandi('Nessun oggetto selezionato.');
                 return;
             }
 
-            annuncia(etichetta(selezionato) + ' selezionato. Scegli una zona e premi "Metti qui".');
+            annunciaComandi(etichetta(selezionato) + ' selezionato. Scegli un comando.');
         }
 
         function pulisciTrascinamento() {
-            oggetti.forEach((oggetto) => oggetto.classList.remove('trascinato'));
+            oggettiPagina().forEach((oggetto) => oggetto.classList.remove('trascinato'));
             zone.forEach((zona) => zona.classList.remove('zona-sopra'));
             trascinato = null;
             zonaSopra = null;
@@ -268,31 +334,281 @@ document.addEventListener('DOMContentLoaded', () => {
             const contenitoreDestinazione = destinazione ? destinazione.querySelector('.oggetti-zona') : null;
 
             if (!origine || !contenitoreOrigine || !contenitoreDestinazione) {
-                annuncia('Scegli una zona valida.');
+                annunciaComandi('Scegli una zona valida.');
                 return;
             }
 
             const partenza = nomeZona(origine);
             const arrivo = nomeZona(destinazione);
             if (partenza === arrivo) {
-                annuncia('Scegli una zona diversa da quella di partenza.');
+                annunciaComandi('Scegli una zona diversa da quella di partenza.');
                 return;
             }
 
             contenitoreDestinazione.appendChild(oggetto);
             selezionato = null;
             aggiornaInterfaccia();
-            annuncia('Spostamento in corso…');
+            annunciaComandi('Spostamento in corso…');
             oggetto.focus();
 
             const salvato = await salvaSpostamento(oggetto, partenza, arrivo);
             if (salvato) {
-                annuncia('Spostamento completato: ' + etichetta(oggetto) + ' in ' + arrivo + '.');
+                annunciaComandi('Spostamento completato: ' + etichetta(oggetto) + ' in ' + arrivo + '.');
                 return;
             }
 
             contenitoreOrigine.appendChild(oggetto);
-            annuncia('Spostamento non salvato. L\'oggetto è tornato in ' + partenza + '.');
+            annunciaComandi('Spostamento non salvato. L\'oggetto è tornato in ' + partenza + '.');
+        }
+
+        function dettaglioErrore() {
+            return ultimoErrore === '' ? '' : ' ' + ultimoErrore;
+        }
+
+        function preparaSelettoreZone() {
+            if (!selettoreZona) {
+                return;
+            }
+
+            const valori = new Set(Array.from(selettoreZona.options).map((opzione) => opzione.value));
+            zone.forEach((zona) => {
+                const nome = nomeZona(zona);
+                if (nome !== '' && !valori.has(nome)) {
+                    selettoreZona.add(new Option(nome, nome));
+                    valori.add(nome);
+                }
+            });
+        }
+
+        function zonaDestinazioneScelta() {
+            if (!selettoreZona || selettoreZona.value === '') {
+                return null;
+            }
+
+            return zone.find((zona) => nomeZona(zona) === selettoreZona.value) || null;
+        }
+
+        async function eseguiCopia() {
+            if (occupato) {
+                return;
+            }
+
+            if (!selezionato) {
+                comandoAttivo = 'Copia';
+                aggiornaRiepilogo();
+                annunciaComandi('Prima seleziona un oggetto da copiare.');
+                return;
+            }
+
+            const origine = zonaDi(selezionato);
+            if (!origine) {
+                annunciaComandi('Scegli un oggetto dentro una zona valida.');
+                return;
+            }
+
+            const oggetto = selezionato;
+            const nuovoAppunti = {
+                nodo: oggetto.cloneNode(true),
+                elemento: oggetto.dataset.elemento,
+                etichetta: etichetta(oggetto),
+                operazione: 'copia',
+                zonaOrigine: nomeZona(origine),
+            };
+
+            occupato = true;
+            comandoAttivo = 'Copia';
+            aggiornaRiepilogo();
+            const salvato = await salvaOperazione(
+                'copia',
+                nuovoAppunti.elemento,
+                nuovoAppunti.zonaOrigine,
+                statoAppunti,
+                'Copia salvata.'
+            );
+            occupato = false;
+
+            if (!salvato) {
+                annunciaComandi('Copia non salvata.' + dettaglioErrore());
+                return;
+            }
+
+            appunti = nuovoAppunti;
+            aggiornaRiepilogo();
+            annunciaComandi(nuovoAppunti.etichetta + ' copiato negli appunti. Scegli una zona e premi Incolla.');
+        }
+
+        async function eseguiTaglia() {
+            if (occupato) {
+                return;
+            }
+
+            if (!selezionato) {
+                comandoAttivo = 'Taglia';
+                aggiornaRiepilogo();
+                annunciaComandi('Prima seleziona un oggetto da tagliare.');
+                return;
+            }
+
+            const oggetto = selezionato;
+            const origine = zonaDi(oggetto);
+            const contenitore = origine ? origine.querySelector('.oggetti-zona') : null;
+            if (!origine || !contenitore) {
+                annunciaComandi('Scegli un oggetto dentro una zona valida.');
+                return;
+            }
+
+            const appuntiPrecedenti = appunti;
+            const riferimento = oggetto.nextSibling;
+            const nuovoAppunti = {
+                nodo: oggetto,
+                elemento: oggetto.dataset.elemento,
+                etichetta: etichetta(oggetto),
+                operazione: 'taglia',
+                zonaOrigine: nomeZona(origine),
+            };
+
+            occupato = true;
+            comandoAttivo = 'Taglia';
+            contenitore.removeChild(oggetto);
+            selezionato = null;
+            appunti = nuovoAppunti;
+            aggiornaInterfaccia();
+            annunciaComandi('Taglio in corso…');
+
+            const salvato = await salvaOperazione(
+                'taglia',
+                nuovoAppunti.elemento,
+                nuovoAppunti.zonaOrigine,
+                statoAppunti,
+                'Taglio salvato.'
+            );
+            occupato = false;
+
+            if (!salvato) {
+                appunti = appuntiPrecedenti;
+                if (!contenitore.contains(oggetto)) {
+                    contenitore.insertBefore(oggetto, riferimento);
+                }
+                aggiornaInterfaccia();
+                annunciaComandi('Taglio non salvato. L\'oggetto è tornato in ' + nuovoAppunti.zonaOrigine + '.' + dettaglioErrore());
+                return;
+            }
+
+            annunciaComandi(nuovoAppunti.etichetta + ' tagliato. Scegli una zona e premi Incolla.');
+        }
+
+        async function eseguiIncolla() {
+            if (occupato) {
+                return;
+            }
+
+            comandoAttivo = 'Incolla';
+            aggiornaRiepilogo();
+
+            if (!appunti) {
+                annunciaComandi('Non c\'è nulla da incollare. Prima copia o taglia un oggetto.');
+                return;
+            }
+
+            const destinazione = zonaDestinazioneScelta();
+            if (!destinazione) {
+                annunciaComandi('Scegli una zona di destinazione prima di incollare.');
+                return;
+            }
+
+            const contenitore = destinazione.querySelector('.oggetti-zona');
+            if (!contenitore) {
+                annunciaComandi('La zona scelta non può ricevere l\'oggetto.');
+                return;
+            }
+
+            occupato = true;
+            const nuovo = appunti.nodo.cloneNode(true);
+            nuovo.classList.remove('selezionato', 'trascinato');
+            predisponiOggetto(nuovo);
+            contenitore.appendChild(nuovo);
+            selezionato = null;
+            aggiornaInterfaccia();
+            annunciaComandi('Incolla in corso…');
+
+            const destinazioneNome = nomeZona(destinazione);
+            const salvato = await salvaOperazione(
+                'incolla',
+                appunti.elemento,
+                statoAppunti,
+                destinazioneNome,
+                'Incolla salvato.'
+            );
+            occupato = false;
+
+            if (!salvato) {
+                contenitore.removeChild(nuovo);
+                aggiornaInterfaccia();
+                annunciaComandi('Incolla non salvato: l\'oggetto non è stato aggiunto.' + dettaglioErrore());
+                return;
+            }
+
+            const etichettaIncollata = appunti.etichetta;
+            if (appunti.operazione === 'taglia') {
+                appunti = null;
+                aggiornaRiepilogo();
+            }
+
+            annunciaComandi(etichettaIncollata + ' incollato in ' + destinazioneNome + '.');
+            nuovo.focus();
+        }
+
+        async function eseguiCancella() {
+            if (occupato) {
+                return;
+            }
+
+            if (!selezionato) {
+                comandoAttivo = 'Cancella';
+                aggiornaRiepilogo();
+                annunciaComandi('Prima seleziona un oggetto da cancellare.');
+                return;
+            }
+
+            const oggetto = selezionato;
+            const origine = zonaDi(oggetto);
+            const contenitore = origine ? origine.querySelector('.oggetti-zona') : null;
+            if (!origine || !contenitore) {
+                annunciaComandi('Scegli un oggetto dentro una zona valida.');
+                return;
+            }
+
+            const riferimento = oggetto.nextSibling;
+            const elemento = oggetto.dataset.elemento;
+            const etichettaOggetto = etichetta(oggetto);
+            const zonaOrigine = nomeZona(origine);
+
+            occupato = true;
+            comandoAttivo = 'Cancella';
+            contenitore.removeChild(oggetto);
+            selezionato = null;
+            aggiornaInterfaccia();
+            annunciaComandi('Cancellazione in corso…');
+
+            const salvato = await salvaOperazione(
+                'cancella',
+                elemento,
+                zonaOrigine,
+                statoCancellato,
+                'Cancellazione salvata.'
+            );
+            occupato = false;
+
+            if (!salvato) {
+                if (!contenitore.contains(oggetto)) {
+                    contenitore.insertBefore(oggetto, riferimento);
+                }
+                aggiornaInterfaccia();
+                annunciaComandi('Cancellazione non salvata. L\'oggetto è tornato al suo posto.' + dettaglioErrore());
+                return;
+            }
+
+            annunciaComandi(etichettaOggetto + ' cancellato.');
         }
 
         function avviaTocco(evento, oggetto) {
@@ -358,7 +674,13 @@ document.addEventListener('DOMContentLoaded', () => {
             documento.addEventListener('pointercancel', fine);
         }
 
-        oggetti.forEach((oggetto) => {
+        function predisponiOggetto(oggetto) {
+            if (oggettiPronti.has(oggetto)) {
+                return;
+            }
+
+            oggettiPronti.add(oggetto);
+
             oggetto.addEventListener('dragstart', (evento) => {
                 trascinato = oggetto;
                 oggetto.classList.add('trascinato');
@@ -394,7 +716,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 (evento) => avviaTocco(evento, oggetto),
                 { passive: false }
             );
-        });
+        }
+
+        oggettiPagina().forEach(predisponiOggetto);
 
         zone.forEach((zona) => {
             zona.addEventListener('dragover', (evento) => {
@@ -440,6 +764,29 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
+        [
+            [comandi.copia, eseguiCopia],
+            [comandi.taglia, eseguiTaglia],
+            [comandi.incolla, eseguiIncolla],
+            [comandi.cancella, eseguiCancella],
+        ].forEach(([pulsante, azione]) => {
+            if (pulsante) {
+                pulsante.addEventListener('click', azione);
+            }
+        });
+
+        if (selettoreZona) {
+            selettoreZona.addEventListener('change', () => {
+                const destinazione = zonaDestinazioneScelta();
+                if (!destinazione) {
+                    annunciaComandi('Nessuna zona di destinazione scelta.');
+                    return;
+                }
+                annunciaComandi('Zona di destinazione: ' + nomeZona(destinazione) + '. Premi Incolla.');
+            });
+        }
+
+        preparaSelettoreZone();
         aggiornaInterfaccia();
     }
 

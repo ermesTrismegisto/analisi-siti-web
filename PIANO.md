@@ -256,7 +256,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **Commit suggerito:** `passo 5: copia, taglia, incolla e cancella`
 
-**Stato:** da fare
+**Stato:** fatto (codice e test automatici; user test con gli studenti da svolgere)
+
+**Verifica eseguita:** 279 verifiche automatiche superate; 50 controlli nel browser headless a 360 px con i quattro comandi alti 48 px, messaggi leggibili, "Cancella" separato da "Incolla" e a tutta larghezza; copia dell'immagine con incolla nella zona scelta, taglio del bottone con scomparsa dell'originale e nuovo incolla, cancellazione del video, incolla a vuoto con messaggio italiano; nessun ricaricamento, nessuno scorrimento orizzontale e nessun errore in console. Le cinque azioni `copia`, `incolla`, `taglia`, `incolla` e `cancella` sono state salvate nel database con elemento, valore prima, valore dopo, dettaglio e ora. Con nessun oggetto selezionato il comando "Cancella" non elimina nulla e mostra un messaggio. La sessione di prova è stata rimossa dopo la verifica.
 
 ---
 

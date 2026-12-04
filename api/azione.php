@@ -27,6 +27,10 @@ if ($tipo === '' || mb_strlen($tipo) > 50) {
     risposta_json(422, errore_json('Il tipo di azione è obbligatorio e non può superare 50 caratteri.'));
 }
 
+if (!tipo_azione_valido($tipo)) {
+    risposta_json(422, errore_json('Il tipo di azione non è previsto. Usa font, bottone, colore, sposta, copia, taglia, incolla o cancella.'));
+}
+
 if ($elemento === '' || mb_strlen($elemento) > 255) {
     risposta_json(422, errore_json('L\'elemento è obbligatorio e non può superare 255 caratteri.'));
 }
@@ -60,6 +64,28 @@ if ($tipo === 'sposta') {
     }
 }
 
+if (in_array($tipo, ['copia', 'taglia', 'incolla', 'cancella'], true)) {
+    if (!elemento_spostabile_valido($elemento)) {
+        risposta_json(422, errore_json('L\'elemento scelto non è valido. Usa immagine, bottone o video.'));
+    }
+}
+
+if (in_array($tipo, ['copia', 'taglia', 'cancella'], true)) {
+    if (!zona_spostamento_valida($valorePrima ?? '')) {
+        risposta_json(422, errore_json('La zona di partenza non è valida.'));
+    }
+}
+
+if ($tipo === 'incolla') {
+    if (($valorePrima ?? '') !== stato_appunti()) {
+        risposta_json(422, errore_json('Non c\'è nulla negli appunti: prima copia o taglia un oggetto.'));
+    }
+
+    if (!zona_spostamento_valida($valoreDopo ?? '')) {
+        risposta_json(422, errore_json('La zona di destinazione non è valida.'));
+    }
+}
+
 try {
     $pdo = connessione_db();
     if (trova_sessione($pdo, $sessioneId) === null) {
@@ -74,6 +100,14 @@ try {
             (string) $valorePrima,
             (string) $valoreDopo
         );
+    } elseif ($tipo === 'copia') {
+        $idAzione = salva_copia($pdo, $sessioneId, $elemento, (string) $valorePrima);
+    } elseif ($tipo === 'taglia') {
+        $idAzione = salva_taglio($pdo, $sessioneId, $elemento, (string) $valorePrima);
+    } elseif ($tipo === 'incolla') {
+        $idAzione = salva_incolla($pdo, $sessioneId, $elemento, (string) $valoreDopo);
+    } elseif ($tipo === 'cancella') {
+        $idAzione = salva_cancellazione($pdo, $sessioneId, $elemento, (string) $valorePrima);
     } else {
         $idAzione = salva_azione(
             $pdo,

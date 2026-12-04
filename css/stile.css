@@ -268,6 +268,94 @@ body {
     border-radius: var(--raggio);
 }
 
+.comandi-oggetto {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.comando-oggetto {
+    min-height: 44px;
+    padding: 0.6rem 0.5rem;
+    font: inherit;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--colore-primario);
+    border: 0;
+    border-radius: var(--raggio);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.comando-oggetto:hover,
+.comando-oggetto:focus {
+    background: var(--colore-primario-scuro);
+}
+
+.comando-oggetto:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+.comando-pericoloso {
+    background: #b91c1c;
+}
+
+.comando-pericoloso:hover,
+.comando-pericoloso:focus {
+    background: #991b1b;
+}
+
+.campo-zona {
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 1rem;
+}
+
+.campo-zona label {
+    font-weight: 600;
+}
+
+.campo-zona select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    font: inherit;
+    color: inherit;
+    background: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: var(--raggio);
+}
+
+.campo-zona select:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+    border-color: var(--colore-primario);
+}
+
+.stato-comandi {
+    margin: 0.75rem 0 0;
+    padding: 0.75rem;
+    font-size: 0.9rem;
+    background: #f8fafc;
+    border: 1px solid var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.stato-comandi p {
+    margin: 0;
+}
+
+.stato-comandi p + p {
+    margin-top: 0.2rem;
+}
+
+.comandi-risultato {
+    font-weight: 600;
+    color: #1e40af;
+}
+
 .stato-editor {
     margin: 1rem 0 0;
     font-size: 0.9rem;
@@ -320,5 +408,19 @@ body {
 
     .controlli-griglia {
         grid-template-columns: 1fr;
+    }
+
+    .comandi-oggetto {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    .comando-oggetto {
+        min-height: 48px;
+    }
+
+    .comando-oggetto[data-comando="incolla"],
+    .comando-pericoloso {
+        grid-column: 1 / -1;
     }
 }
