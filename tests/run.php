@@ -1,0 +1,326 @@
+<?php
+declare(strict_types=1);
+
+$radice = dirname(__DIR__);
+$totale = 0;
+$fallimenti = 0;
+
+function verifica(string $descrizione, bool $esito): void
+{
+    global $totale, $fallimenti;
+    $totale++;
+
+    if ($esito) {
+        echo "[OK] {$descrizione}\n";
+        return;
+    }
+
+    $fallimenti++;
+    echo "[KO] {$descrizione}\n";
+}
+
+function percorso(string $radice, string $file): string
+{
+    return $radice . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file);
+}
+
+function file_progetto(string $radice): array
+{
+    $cartella = new RecursiveDirectoryIterator($radice, FilesystemIterator::SKIP_DOTS);
+    $filtro = new RecursiveCallbackFilterIterator(
+        $cartella,
+        static fn (SplFileInfo $file): bool => $file->isDir() || $file->getExtension() === 'php'
+    );
+
+    $percorsi = [];
+    foreach (new RecursiveIteratorIterator($filtro) as $file) {
+        if ($file->isFile()) {
+            $percorsi[] = $file->getPathname();
+        }
+    }
+
+    sort($percorsi);
+    return $percorsi;
+}
+
+function controlla_sintassi(string $radice): void
+{
+    foreach (file_progetto($radice) as $file) {
+        $uscita = [];
+        $codice = 0;
+        exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file), $uscita, $codice);
+        verifica('Sintassi PHP valida: ' . basename($file), $codice === 0);
+    }
+}
+
+function schema_ha_tabella(string $schema, string $tabella): bool
+{
+    $pattern = '/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?'
+        . preg_quote($tabella, '/') . '`?\s*\(/i';
+
+    return preg_match($pattern, $schema) === 1;
+}
+
+function esegui_schema(PDO $pdo, string $schema): void
+{
+    $schema = preg_replace('/^\s*--.*$/m', '', $schema) ?? '';
+    $schema = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;\s*/im', '', $schema) ?? '';
+    $schema = preg_replace('/^\s*USE\s+[^;]+;\s*/im', '', $schema) ?? '';
+
+    foreach (array_filter(array_map('trim', explode(';', $schema))) as $istruzione) {
+        $pdo->exec($istruzione);
+    }
+}
+
+function prepara_database_test(string $radice): PDO
+{
+    require_once percorso($radice, 'inc/db.php');
+    $config = require percorso($radice, 'inc/config.php');
+    $nome = (string) ($config['test_name'] ?? 'analisi_siti_web_test');
+    $nomeSql = '`' . str_replace('`', '``', $nome) . '`';
+
+    $server = connessione_server();
+    $server->exec(
+        'CREATE DATABASE IF NOT EXISTS ' . $nomeSql
+        . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+    );
+
+    $pdo = connessione_db($nome);
+    $schema = (string) file_get_contents(percorso($radice, 'sql/schema.sql'));
+    esegui_schema($pdo, $schema);
+
+    $pdo->exec('DELETE FROM azioni');
+    $pdo->exec('DELETE FROM segnali');
+    $pdo->exec('DELETE FROM sessioni');
+
+    return $pdo;
+}
+
+function colonne_tabella(PDO $pdo, string $tabella): array
+{
+    $colonne = [];
+    $righe = $pdo->query(
+        'SHOW COLUMNS FROM `' . str_replace('`', '``', $tabella) . '`'
+    );
+
+    foreach ($righe as $riga) {
+        $colonne[] = (string) $riga['Field'];
+    }
+
+    return $colonne;
+}
+
+function esegui_api_cli(string $radice, string $file, array $post): array
+{
+    $codice = '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = ' . var_export($post, true)
+        . '; require ' . var_export($file, true) . ';';
+
+    $descrittori = [
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $processo = proc_open([PHP_BINARY, '-r', $codice], $descrittori, $pipes, $radice);
+    if (!is_resource($processo)) {
+        return ['uscita' => '', 'errore' => 'Impossibile avviare il processo PHP.'];
+    }
+
+    $uscita = stream_get_contents($pipes[1]);
+    $errore = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($processo);
+
+    return ['uscita' => (string) $uscita, 'errore' => (string) $errore];
+}
+
+$file_minimi = [
+    'index.php',
+    'analizza.php',
+    'inc/config.php',
+    'inc/db.php',
+    'inc/validazione.php',
+    'inc/azioni.php',
+    'inc/api.php',
+    'api/sessione.php',
+    'api/azione.php',
+    'sql/schema.sql',
+    'css/stile.css',
+    'js/app.js',
+    'pagine-prova/base.html',
+    'tests/run.php',
+];
+
+foreach ($file_minimi as $file) {
+    verifica('Esiste ' . $file, is_file(percorso($radice, $file)));
+}
+
+controlla_sintassi($radice);
+
+$schema = (string) file_get_contents(percorso($radice, 'sql/schema.sql'));
+foreach (['sessioni', 'azioni', 'segnali'] as $tabella) {
+    verifica('Lo schema contiene la tabella ' . $tabella, schema_ha_tabella($schema, $tabella));
+}
+
+require_once percorso($radice, 'inc/validazione.php');
+verifica('Esiste la funzione valida_url', function_exists('valida_url'));
+verifica('Esiste la funzione valida_pseudonimo', function_exists('valida_pseudonimo'));
+
+if (function_exists('valida_url')) {
+    $casiUrl = [
+        ['http://localhost/analisi-siti-web/pagine-prova/base.html', true],
+        ['https://example.com', true],
+        ['  https://example.com  ', true],
+        ['', false],
+        ['   ', false],
+        ['javascript:alert(1)', false],
+        ['ftp://example.com', false],
+        ['non-un-url', false],
+        ['http://', false],
+    ];
+
+    foreach ($casiUrl as [$url, $atteso]) {
+        verifica(
+            'valida_url(' . var_export($url, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            valida_url($url) === $atteso
+        );
+    }
+}
+
+if (function_exists('valida_pseudonimo')) {
+    $casiPseudonimo = [
+        ['Studente01', true],
+        ['Studente 01', true],
+        ['Ànna_01', true],
+        ['', false],
+        ['   ', false],
+        [str_repeat('a', 50), true],
+        [str_repeat('a', 51), false],
+        ['mario.rossi@example.com', false],
+    ];
+
+    foreach ($casiPseudonimo as [$pseudonimo, $atteso]) {
+        verifica(
+            'valida_pseudonimo(' . var_export($pseudonimo, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            valida_pseudonimo($pseudonimo) === $atteso
+        );
+    }
+}
+
+$analizzatore = (string) file_get_contents(percorso($radice, 'analizza.php'));
+verifica('Analizzatore: meta viewport presente', str_contains($analizzatore, 'name="viewport"'));
+verifica('Analizzatore: contenitore della pagina presente', str_contains($analizzatore, 'id="pagina-analizzata"'));
+verifica('Analizzatore: titolo accessibile dell\'iframe', str_contains($analizzatore, 'title="Pagina da analizzare"'));
+verifica('Analizzatore: errore URL in italiano presente', str_contains($analizzatore, 'non è una pagina locale'));
+
+$paginaProva = (string) file_get_contents(percorso($radice, 'pagine-prova/base.html'));
+verifica('Pagina di prova: titolo presente', str_contains($paginaProva, '<h1'));
+verifica('Pagina di prova: collegamento presente', str_contains($paginaProva, '<a '));
+verifica('Pagina di prova: pulsante presente', str_contains($paginaProva, '<button'));
+verifica('Pagina di prova: meta viewport presente', str_contains($paginaProva, 'name="viewport"'));
+
+verifica('Esiste la funzione e_url_locale', function_exists('e_url_locale'));
+verifica('Esiste la funzione url_per_iframe', function_exists('url_per_iframe'));
+
+if (function_exists('e_url_locale')) {
+    $casiLocali = [
+        ['http://localhost/analisi-siti-web/pagine-prova/base.html', true],
+        ['http://127.0.0.1:8123/pagine-prova/base.html', true],
+        ['http://[::1]/pagine-prova/base.html', true],
+        ['https://example.com', false],
+        ['javascript:alert(1)', false],
+        ['', false],
+    ];
+
+    foreach ($casiLocali as [$url, $atteso]) {
+        verifica(
+            'e_url_locale(' . var_export($url, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            e_url_locale($url) === $atteso
+        );
+    }
+}
+
+if (function_exists('url_per_iframe')) {
+    $urlConVirgolette = "http://localhost/prova?a=1&b='x'";
+    $urlEscapata = url_per_iframe($urlConVirgolette);
+    verifica('URL iframe locale accettato', $urlEscapata !== '');
+    verifica(
+        'URL iframe inserito in modo sicuro',
+        str_contains($urlEscapata, '&amp;')
+            && str_contains($urlEscapata, '&#039;')
+            && !str_contains($urlEscapata, "'")
+    );
+    verifica('URL iframe non locale rifiutato', url_per_iframe('https://example.com') === '');
+}
+
+try {
+    $pdoTest = prepara_database_test($radice);
+    require_once percorso($radice, 'inc/azioni.php');
+    verifica('Database di test disponibile', true);
+
+    $colonneSessioni = colonne_tabella($pdoTest, 'sessioni');
+    foreach (['id', 'pseudonimo', 'url', 'creato_il'] as $colonna) {
+        verifica('Tabella sessioni: colonna ' . $colonna, in_array($colonna, $colonneSessioni, true));
+    }
+
+    $colonneAzioni = colonne_tabella($pdoTest, 'azioni');
+    foreach (['id', 'sessione_id', 'tipo', 'elemento', 'valore_prima', 'valore_dopo', 'ora'] as $colonna) {
+        verifica('Tabella azioni: colonna ' . $colonna, in_array($colonna, $colonneAzioni, true));
+    }
+
+    $urlProva = 'http://localhost/analisi-siti-web/pagine-prova/base.html';
+    $idSessione = crea_sessione($pdoTest, 'StudenteTest', $urlProva);
+    $sessione = trova_sessione($pdoTest, $idSessione) ?? [];
+
+    verifica('Sessione salvata e riletta', $sessione !== []);
+    verifica('Pseudonimo salvato', ($sessione['pseudonimo'] ?? null) === 'StudenteTest');
+    verifica('URL salvato', ($sessione['url'] ?? null) === $urlProva);
+    verifica('Data di creazione presente', !empty($sessione['creato_il']));
+
+    $idAzione = salva_azione($pdoTest, $idSessione, 'prova', 'bottone', '10', '12', 'verifica automatica');
+    $stmt = $pdoTest->prepare(
+        'SELECT sessione_id, tipo, elemento, valore_prima, valore_dopo, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmt->execute([':id' => $idAzione]);
+    $azione = $stmt->fetch() ?: [];
+
+    verifica('Azione salvata e riletta', $azione !== []);
+    verifica('Azione collegata alla sessione', (int) ($azione['sessione_id'] ?? 0) === $idSessione);
+    verifica('Tipo azione salvato', ($azione['tipo'] ?? null) === 'prova');
+    verifica('Elemento azione salvato', ($azione['elemento'] ?? null) === 'bottone');
+    verifica('Valore prima salvato', ($azione['valore_prima'] ?? null) === '10');
+    verifica('Valore dopo salvato', ($azione['valore_dopo'] ?? null) === '12');
+    verifica('Ora azione presente', !empty($azione['ora']));
+} catch (Throwable $e) {
+    verifica('Database di test disponibile', false);
+    echo '  Dettaglio: ' . $e->getMessage() . "\n";
+}
+
+$rispostaApiSessione = esegui_api_cli(
+    $radice,
+    'api/sessione.php',
+    ['pseudonimo' => '', 'url' => 'javascript:alert(1)']
+);
+$jsonSessione = json_decode($rispostaApiSessione['uscita'], true);
+verifica('API sessione: risposta JSON', is_array($jsonSessione));
+verifica(
+    'API sessione: errore chiaro per input non valido',
+    is_array($jsonSessione) && ($jsonSessione['ok'] ?? null) === false && !empty($jsonSessione['errore'])
+);
+verifica('API sessione: nessun avviso PHP', trim($rispostaApiSessione['errore']) === '');
+
+$rispostaApiAzione = esegui_api_cli(
+    $radice,
+    'api/azione.php',
+    ['sessione_id' => '0', 'tipo' => '', 'elemento' => '']
+);
+$jsonAzione = json_decode($rispostaApiAzione['uscita'], true);
+verifica('API azione: risposta JSON', is_array($jsonAzione));
+verifica(
+    'API azione: errore chiaro per input non valido',
+    is_array($jsonAzione) && ($jsonAzione['ok'] ?? null) === false && !empty($jsonAzione['errore'])
+);
+verifica('API azione: nessun avviso PHP', trim($rispostaApiAzione['errore']) === '');
+
+echo "\n{$totale} verifiche, {$fallimenti} fallite.\n";
+exit($fallimenti === 0 ? 0 : 1);

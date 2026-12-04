@@ -1,0 +1,240 @@
+:root {
+    --colore-testo: #1f2933;
+    --colore-sfondo: #f5f7fa;
+    --colore-primario: #1d4ed8;
+    --colore-primario-scuro: #1e40af;
+    --colore-bordo: #cbd5e1;
+    --raggio: 8px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    color: var(--colore-testo);
+    background: var(--colore-sfondo);
+}
+
+.intestazione {
+    padding: 1.5rem 1rem;
+    background: #ffffff;
+    border-bottom: 1px solid var(--colore-bordo);
+}
+
+.intestazione h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.5rem;
+}
+
+.intestazione p {
+    margin: 0;
+}
+
+.contenuto {
+    width: min(100% - 2rem, 960px);
+    margin: 1.5rem auto;
+}
+
+.pannello {
+    padding: 1.5rem;
+    background: #ffffff;
+    border: 1px solid var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.testo-introduttivo {
+    margin-top: 0;
+}
+
+.modulo {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.campo {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.campo label {
+    font-weight: 600;
+}
+
+.campo input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+    font: inherit;
+    color: inherit;
+    background: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: var(--raggio);
+}
+
+.campo input:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+    border-color: var(--colore-primario);
+}
+
+.aiuto {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #52606d;
+}
+
+.aiuto a {
+    color: var(--colore-primario);
+}
+
+.pulsante {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    color: #ffffff;
+    background: var(--colore-primario);
+    border: 0;
+    border-radius: var(--raggio);
+    text-decoration: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+}
+
+.pulsante:hover,
+.pulsante:focus {
+    background: var(--colore-primario-scuro);
+}
+
+.pulsante:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+.collegamento-indietro {
+    display: inline-block;
+    margin-bottom: 1rem;
+    color: var(--colore-primario);
+}
+
+.errore {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    color: #7f1d1d;
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-radius: var(--raggio);
+}
+
+.errore p {
+    margin: 0 0 0.5rem;
+}
+
+.errore ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.conferma {
+    margin: 1rem 0;
+    padding: 1rem;
+    color: #14532d;
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    border-radius: var(--raggio);
+}
+
+.conferma p {
+    margin: 0 0 0.75rem;
+}
+
+.dati-sessione {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.35rem 1rem;
+    margin: 0;
+}
+
+.dati-sessione dt {
+    font-weight: 600;
+}
+
+.dati-sessione dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.url-sessione {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.95rem;
+}
+
+.area-lavoro {
+    min-height: 320px;
+    padding: 1rem;
+    background: #ffffff;
+    border: 2px dashed var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.stato-anteprima {
+    margin: 0 0 0.5rem;
+    color: #52606d;
+    font-size: 0.9rem;
+}
+
+.anteprima-pagina {
+    display: block;
+    width: 100%;
+    height: 520px;
+    background: #ffffff;
+    border: 1px solid var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.segnaposto {
+    margin: 0;
+    color: #52606d;
+}
+
+@media (max-width: 600px) {
+    .intestazione {
+        padding: 1rem;
+    }
+
+    .contenuto {
+        width: calc(100% - 1.5rem);
+        margin: 1rem auto;
+    }
+
+    .pannello {
+        padding: 1rem;
+    }
+
+    .modulo .pulsante {
+        justify-self: stretch;
+    }
+
+    .dati-sessione {
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+    }
+
+    .dati-sessione dd {
+        margin-bottom: 0.5rem;
+    }
+
+    .area-lavoro {
+        padding: 0.75rem;
+    }
+
+    .anteprima-pagina {
+        height: 480px;
+    }
+}
