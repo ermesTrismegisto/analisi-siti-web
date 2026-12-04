@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../inc/api.php';
 require_once __DIR__ . '/../inc/azioni.php';
 require_once __DIR__ . '/../inc/db.php';
+require_once __DIR__ . '/../inc/validazione.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
@@ -28,6 +29,18 @@ if ($tipo === '' || mb_strlen($tipo) > 50) {
 
 if ($elemento === '' || mb_strlen($elemento) > 255) {
     risposta_json(422, errore_json('L\'elemento è obbligatorio e non può superare 255 caratteri.'));
+}
+
+if ($tipo === 'font' && (!valida_dimensione_font($valorePrima) || !valida_dimensione_font($valoreDopo))) {
+    risposta_json(422, errore_json('La grandezza del testo deve essere un numero tra 12 e 24 px.'));
+}
+
+if ($tipo === 'bottone' && (!valida_dimensione_bottone($valorePrima) || !valida_dimensione_bottone($valoreDopo))) {
+    risposta_json(422, errore_json('La grandezza del bottone deve essere un numero tra 12 e 24 px.'));
+}
+
+if ($tipo === 'colore' && (!valida_colore_esadecimale($valorePrima) || !valida_colore_esadecimale($valoreDopo))) {
+    risposta_json(422, errore_json('Il colore deve essere in formato #RRGGBB.'));
 }
 
 try {

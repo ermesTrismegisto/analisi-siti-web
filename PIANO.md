@@ -9,7 +9,7 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 | 0 | Scheletro del progetto, database da script SQL, avvio su XAMPP e primo test che passa | fatto (codice e test automatici; user test da svolgere) |
 | 1 | Salvare pseudonimo, URL e azioni nel database | fatto (codice e test automatici; user test da svolgere) |
 | 2 | Mostrare la pagina da analizzare dentro l'analizzatore, anche su smartphone | fatto (codice e test automatici; user test da svolgere) |
-| 3 | Modificare font con barra, grandezza bottoni e colori in tempo reale | da fare |
+| 3 | Modificare font con barra, grandezza bottoni e colori in tempo reale | fatto (codice e test automatici; user test da svolgere) |
 | 4 | Spostare oggetti, immagini, bottoni e video con drag & drop e alternativa accessibile | da fare |
 | 5 | Copiare, tagliare, incollare e cancellare oggetti, immagini e video | da fare |
 | 6 | Rilevare e salvare i segnali di frustrazione | da fare |
@@ -150,7 +150,7 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 - `js/editor.js`, `js/app.js`
 - `css/stile.css`
 - `api/azione.php`, `inc/azioni.php`, `inc/validazione.php`
-- `pagine-prova/base.html`
+- `pagine-prova/base.html`, `pagine-prova/base.css`
 - `tests/run.php`
 
 **Test automatico da scrivere:**
@@ -175,7 +175,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **Commit suggerito:** `passo 3: barra del font, bottoni e colori`
 
-**Stato:** da fare
+**Stato:** fatto (codice e test automatici; user test con gli studenti da svolgere)
+
+**Verifica eseguita:** 155 verifiche automatiche superate; browser headless a 360 px mostra i cinque controlli impilati, le modifiche live a font, bottoni e colori, nessun ricaricamento, nessuno scorrimento orizzontale e nessun errore in console; le cinque azioni di prova sono state salvate nel database con tipo, elemento, valore prima e valore dopo.
 
 ---
 

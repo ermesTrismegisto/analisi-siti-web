@@ -49,6 +49,7 @@ function h(string $valore): string
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="css/stile.css">
     <script src="js/app.js" defer></script>
+    <script src="js/editor.js" defer></script>
 </head>
 <body>
     <header class="intestazione">
@@ -84,6 +85,40 @@ function h(string $valore): string
                     <p><a href="index.php">Torna alla home</a></p>
                 </div>
             <?php else: ?>
+                <section class="editor" data-sessione-id="<?= (int) $id ?>" aria-labelledby="titolo-editor">
+                    <h2 id="titolo-editor">Modifica la pagina</h2>
+                    <p class="aiuto">La pagina cambia subito. Ogni modifica viene salvata nel report.</p>
+                    <div class="controlli-griglia">
+                        <div class="controllo">
+                            <label for="controllo-font">Grandezza del testo</label>
+                            <div class="riga-controllo">
+                                <input type="range" id="controllo-font" name="font" min="12" max="24" step="1" value="16">
+                                <output id="controllo-font-valore" for="controllo-font">16 px</output>
+                            </div>
+                        </div>
+                        <div class="controllo">
+                            <label for="controllo-bottone">Grandezza dei bottoni</label>
+                            <div class="riga-controllo">
+                                <input type="range" id="controllo-bottone" name="bottone" min="12" max="24" step="1" value="16">
+                                <output id="controllo-bottone-valore" for="controllo-bottone">16 px</output>
+                            </div>
+                        </div>
+                        <div class="controllo">
+                            <label for="colore-testo">Colore del testo</label>
+                            <input type="color" id="colore-testo" name="colore_testo" value="#1f2933">
+                        </div>
+                        <div class="controllo">
+                            <label for="colore-sfondo">Colore dello sfondo</label>
+                            <input type="color" id="colore-sfondo" name="colore_sfondo" value="#ffffff">
+                        </div>
+                        <div class="controllo">
+                            <label for="colore-elemento">Colore degli elementi</label>
+                            <input type="color" id="colore-elemento" name="colore_elemento" value="#1d4ed8">
+                        </div>
+                    </div>
+                    <p class="stato-editor" role="status">Pronto per le modifiche.</p>
+                </section>
+
                 <section class="area-lavoro" aria-label="Pagina da analizzare">
                     <p class="stato-anteprima" role="status">Caricamento della pagina…</p>
                     <iframe

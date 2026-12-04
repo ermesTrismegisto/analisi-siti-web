@@ -46,3 +46,38 @@ function url_per_iframe(string $url): string
 
     return htmlspecialchars(trim($url), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+
+function valida_dimensione_font(?string $valore): bool
+{
+    return valida_dimensione_intervallo($valore, 12, 24);
+}
+
+function valida_dimensione_bottone(?string $valore): bool
+{
+    return valida_dimensione_intervallo($valore, 12, 24);
+}
+
+function valida_dimensione_intervallo(?string $valore, int $minimo, int $massimo): bool
+{
+    if ($valore === null || trim($valore) === '') {
+        return false;
+    }
+
+    // Accetta sia "16" sia "16px", ma non valori con decimali o unità diverse.
+    $numero = preg_replace('/\s*px$/i', '', trim($valore)) ?? '';
+    if (preg_match('/^\d+$/', $numero) !== 1) {
+        return false;
+    }
+
+    $numero = (int) $numero;
+    return $numero >= $minimo && $numero <= $massimo;
+}
+
+function valida_colore_esadecimale(?string $colore): bool
+{
+    if ($colore === null) {
+        return false;
+    }
+
+    return preg_match('/^#[0-9a-fA-F]{6}$/', trim($colore)) === 1;
+}

@@ -146,7 +146,9 @@ $file_minimi = [
     'sql/schema.sql',
     'css/stile.css',
     'js/app.js',
+    'js/editor.js',
     'pagine-prova/base.html',
+    'pagine-prova/base.css',
     'tests/run.php',
 ];
 
@@ -252,6 +254,105 @@ if (function_exists('url_per_iframe')) {
     verifica('URL iframe non locale rifiutato', url_per_iframe('https://example.com') === '');
 }
 
+verifica('Esiste la funzione valida_dimensione_font', function_exists('valida_dimensione_font'));
+verifica('Esiste la funzione valida_dimensione_bottone', function_exists('valida_dimensione_bottone'));
+verifica('Esiste la funzione valida_colore_esadecimale', function_exists('valida_colore_esadecimale'));
+
+if (function_exists('valida_dimensione_font')) {
+    $casiFont = [
+        ['16', true],
+        ['12', true],
+        ['24', true],
+        ['11', false],
+        ['25', false],
+        ['16px', true],
+        ['16 px', true],
+        ['12px', true],
+        ['11px', false],
+        ['25px', false],
+        ['px', false],
+        ['abc', false],
+        ['', false],
+        [null, false],
+    ];
+
+    foreach ($casiFont as [$valore, $atteso]) {
+        verifica(
+            'valida_dimensione_font(' . var_export($valore, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            valida_dimensione_font($valore) === $atteso
+        );
+    }
+}
+
+if (function_exists('valida_dimensione_bottone')) {
+    $casiBottone = [
+        ['16', true],
+        ['12', true],
+        ['24', true],
+        ['11', false],
+        ['25', false],
+        ['16px', true],
+        ['16 px', true],
+        ['12px', true],
+        ['11px', false],
+        ['25px', false],
+        ['px', false],
+        [null, false],
+    ];
+
+    foreach ($casiBottone as [$valore, $atteso]) {
+        verifica(
+            'valida_dimensione_bottone(' . var_export($valore, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            valida_dimensione_bottone($valore) === $atteso
+        );
+    }
+}
+
+if (function_exists('valida_colore_esadecimale')) {
+    $casiColore = [
+        ['#1a2b3c', true],
+        ['#FFFFFF', true],
+        ['#fff', false],
+        ['1a2b3c', false],
+        ['red', false],
+        ['#gghhii', false],
+        ['', false],
+        [null, false],
+    ];
+
+    foreach ($casiColore as [$colore, $atteso]) {
+        verifica(
+            'valida_colore_esadecimale(' . var_export($colore, true) . ') = ' . ($atteso ? 'true' : 'false'),
+            valida_colore_esadecimale($colore) === $atteso
+        );
+    }
+}
+
+foreach (['controllo-font', 'controllo-bottone', 'colore-testo', 'colore-sfondo', 'colore-elemento'] as $controllo) {
+    verifica('Analizzatore: controllo ' . $controllo, str_contains($analizzatore, 'id="' . $controllo . '"'));
+}
+
+verifica(
+    'Analizzatore: etichette italiane dei controlli',
+    str_contains($analizzatore, 'Grandezza del testo')
+        && str_contains($analizzatore, 'Grandezza dei bottoni')
+        && str_contains($analizzatore, 'Colore del testo')
+        && str_contains($analizzatore, 'Colore dello sfondo')
+        && str_contains($analizzatore, 'Colore degli elementi')
+);
+verifica('Analizzatore: editor collegato alla sessione', str_contains($analizzatore, 'data-sessione-id='));
+
+$jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
+verifica('Editor JS: applica la grandezza del testo', str_contains($jsEditor, '--font-size'));
+verifica('Editor JS: applica la grandezza dei bottoni', str_contains($jsEditor, '--button-size'));
+verifica('Editor JS: applica i colori', str_contains($jsEditor, '--colore-testo') && str_contains($jsEditor, '--colore-sfondo'));
+verifica('Editor JS: salva le azioni', str_contains($jsEditor, 'api/azione.php'));
+
+$cssBase = (string) file_get_contents(percorso($radice, 'pagine-prova/base.css'));
+foreach (['--font-size', '--button-size', '--colore-testo', '--colore-sfondo', '--colore-elemento'] as $variabile) {
+    verifica('CSS pagina di prova: variabile ' . $variabile, str_contains($cssBase, $variabile));
+}
+
 try {
     $pdoTest = prepara_database_test($radice);
     require_once percorso($radice, 'inc/azioni.php');
@@ -321,6 +422,36 @@ verifica(
     is_array($jsonAzione) && ($jsonAzione['ok'] ?? null) === false && !empty($jsonAzione['errore'])
 );
 verifica('API azione: nessun avviso PHP', trim($rispostaApiAzione['errore']) === '');
+
+$casiApiAzione = [
+    [
+        ['sessione_id' => '1', 'tipo' => 'font', 'elemento' => 'testo', 'valore_prima' => '11', 'valore_dopo' => '16'],
+        'tra 12 e 24 px',
+    ],
+    [
+        ['sessione_id' => '1', 'tipo' => 'bottone', 'elemento' => 'bottone', 'valore_prima' => '16', 'valore_dopo' => '25'],
+        'tra 12 e 24 px',
+    ],
+    [
+        ['sessione_id' => '1', 'tipo' => 'colore', 'elemento' => 'testo', 'valore_prima' => '#fff', 'valore_dopo' => '#ffffff'],
+        '#RRGGBB',
+    ],
+];
+
+foreach ($casiApiAzione as $indice => [$post, $fraseAttesa]) {
+    $rispostaApiValore = esegui_api_cli($radice, 'api/azione.php', $post);
+    $jsonValore = json_decode($rispostaApiValore['uscita'], true);
+    verifica(
+        'API azione: valore fuori intervallo rifiutato (caso ' . ($indice + 1) . ')',
+        is_array($jsonValore)
+            && ($jsonValore['ok'] ?? null) === false
+            && str_contains((string) ($jsonValore['errore'] ?? ''), $fraseAttesa)
+    );
+    verifica(
+        'API azione: nessun avviso PHP per valore non valido (caso ' . ($indice + 1) . ')',
+        trim($rispostaApiValore['errore']) === ''
+    );
+}
 
 echo "\n{$totale} verifiche, {$fallimenti} fallite.\n";
 exit($fallimenti === 0 ? 0 : 1);
