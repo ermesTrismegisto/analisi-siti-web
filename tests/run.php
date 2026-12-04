@@ -149,6 +149,7 @@ $file_minimi = [
     'js/editor.js',
     'pagine-prova/base.html',
     'pagine-prova/base.css',
+    'pagine-prova/immagine-prova.svg',
     'tests/run.php',
 ];
 
@@ -219,6 +220,59 @@ verifica('Pagina di prova: titolo presente', str_contains($paginaProva, '<h1'));
 verifica('Pagina di prova: collegamento presente', str_contains($paginaProva, '<a '));
 verifica('Pagina di prova: pulsante presente', str_contains($paginaProva, '<button'));
 verifica('Pagina di prova: meta viewport presente', str_contains($paginaProva, 'name="viewport"'));
+verifica('Pagina di prova: immagine presente', str_contains($paginaProva, '<img'));
+verifica('Pagina di prova: video presente', str_contains($paginaProva, '<video'));
+verifica('Pagina di prova: zona alta presente', str_contains($paginaProva, 'data-zona="Zona alta"'));
+verifica('Pagina di prova: zona bassa presente', str_contains($paginaProva, 'data-zona="Zona bassa"'));
+verifica('Pagina di prova: pulsanti Metti qui presenti', substr_count($paginaProva, 'Metti qui') >= 2);
+verifica(
+    'Pagina di prova: istruzioni per la tastiera',
+    str_contains($paginaProva, 'Tab')
+        && str_contains($paginaProva, 'Invio')
+        && str_contains($paginaProva, 'Spazio')
+);
+verifica('Pagina di prova: tre elementi spostabili', substr_count($paginaProva, 'data-elemento=') === 3);
+verifica('Pagina di prova: tre elementi trascinabili', substr_count($paginaProva, 'draggable="true"') === 3);
+verifica('Pagina di prova: tre elementi raggiungibili con Tab', substr_count($paginaProva, 'tabindex="0"') >= 3);
+verifica(
+    'Pagina di prova: istruzioni collegate agli oggetti',
+    substr_count($paginaProva, 'aria-describedby="istruzioni-spostamento"') === 3
+);
+verifica('Pagina di prova: etichetta immagine', str_contains($paginaProva, 'alt="Immagine di prova"'));
+verifica('Pagina di prova: etichetta video', str_contains($paginaProva, 'aria-label="Video di prova"'));
+verifica(
+    'Pagina di prova: stato del movimento annunciato',
+    str_contains($paginaProva, 'class="stato-movimento"')
+        && str_contains($paginaProva, 'role="status"')
+);
+
+$immagineProva = (string) file_get_contents(percorso($radice, 'pagine-prova/immagine-prova.svg'));
+verifica('Immagine di prova SVG presente', str_contains($immagineProva, '<svg'));
+
+require_once percorso($radice, 'inc/azioni.php');
+verifica('Esiste la funzione zone_spostamento', function_exists('zone_spostamento'));
+verifica('Esiste la funzione elementi_spostabili', function_exists('elementi_spostabili'));
+verifica('Esiste la funzione zona_spostamento_valida', function_exists('zona_spostamento_valida'));
+verifica('Esiste la funzione elemento_spostabile_valido', function_exists('elemento_spostabile_valido'));
+verifica('Esiste la funzione salva_spostamento', function_exists('salva_spostamento'));
+
+if (function_exists('zone_spostamento')) {
+    verifica('Zone di spostamento previste', zone_spostamento() === ['Zona alta', 'Zona bassa']);
+}
+
+if (function_exists('elementi_spostabili')) {
+    verifica('Elementi spostabili previsti', elementi_spostabili() === ['immagine', 'bottone', 'video']);
+}
+
+if (function_exists('zona_spostamento_valida')) {
+    verifica('Zona alta riconosciuta', zona_spostamento_valida('Zona alta'));
+    verifica('Zona inesistente rifiutata', !zona_spostamento_valida('Zona inesistente'));
+}
+
+if (function_exists('elemento_spostabile_valido')) {
+    verifica('Immagine riconosciuta come spostabile', elemento_spostabile_valido('immagine'));
+    verifica('Elemento non spostabile rifiutato', !elemento_spostabile_valido('testo'));
+}
 
 verifica('Esiste la funzione e_url_locale', function_exists('e_url_locale'));
 verifica('Esiste la funzione url_per_iframe', function_exists('url_per_iframe'));
@@ -347,11 +401,30 @@ verifica('Editor JS: applica la grandezza del testo', str_contains($jsEditor, '-
 verifica('Editor JS: applica la grandezza dei bottoni', str_contains($jsEditor, '--button-size'));
 verifica('Editor JS: applica i colori', str_contains($jsEditor, '--colore-testo') && str_contains($jsEditor, '--colore-sfondo'));
 verifica('Editor JS: salva le azioni', str_contains($jsEditor, 'api/azione.php'));
+verifica(
+    'Editor JS: gestisce il trascinamento',
+    str_contains($jsEditor, 'dragstart')
+        && str_contains($jsEditor, 'dragover')
+        && str_contains($jsEditor, 'drop')
+);
+verifica('Editor JS: gestisce il tocco', str_contains($jsEditor, 'pointerdown'));
+verifica('Editor JS: alternativa Metti qui', str_contains($jsEditor, '.metti-qui'));
+verifica(
+    'Editor JS: salva lo spostamento',
+    str_contains($jsEditor, "'sposta'") && str_contains($jsEditor, 'salvaSpostamento')
+);
+verifica('Editor JS: aggiorna lo stato del movimento', str_contains($jsEditor, '.stato-movimento'));
 
 $cssBase = (string) file_get_contents(percorso($radice, 'pagine-prova/base.css'));
 foreach (['--font-size', '--button-size', '--colore-testo', '--colore-sfondo', '--colore-elemento'] as $variabile) {
     verifica('CSS pagina di prova: variabile ' . $variabile, str_contains($cssBase, $variabile));
 }
+verifica(
+    'CSS pagina di prova: zone evidenziate',
+    str_contains($cssBase, '.zona-destinazione') && str_contains($cssBase, '.zona-sopra')
+);
+verifica('CSS pagina di prova: oggetti trascinabili', str_contains($cssBase, 'touch-action: none'));
+verifica('CSS pagina di prova: pulsante Metti qui', str_contains($cssBase, '.metti-qui'));
 
 try {
     $pdoTest = prepara_database_test($radice);
@@ -392,6 +465,34 @@ try {
     verifica('Valore prima salvato', ($azione['valore_prima'] ?? null) === '10');
     verifica('Valore dopo salvato', ($azione['valore_dopo'] ?? null) === '12');
     verifica('Ora azione presente', !empty($azione['ora']));
+
+    $idSpostamento = salva_spostamento($pdoTest, $idSessione, 'immagine', 'Zona alta', 'Zona bassa');
+    $stmtSpostamento = $pdoTest->prepare(
+        'SELECT tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni WHERE id = :id'
+    );
+    $stmtSpostamento->execute([':id' => $idSpostamento]);
+    $spostamento = $stmtSpostamento->fetch() ?: [];
+
+    verifica('Spostamento salvato e riletto', $spostamento !== []);
+    verifica('Spostamento: tipo salvato', ($spostamento['tipo'] ?? null) === 'sposta');
+    verifica('Spostamento: elemento salvato', ($spostamento['elemento'] ?? null) === 'immagine');
+    verifica('Spostamento: zona di partenza salvata', ($spostamento['valore_prima'] ?? null) === 'Zona alta');
+    verifica('Spostamento: zona di arrivo salvata', ($spostamento['valore_dopo'] ?? null) === 'Zona bassa');
+    verifica(
+        'Spostamento: dettaglio leggibile',
+        str_contains((string) ($spostamento['dettaglio'] ?? ''), 'Zona alta')
+            && str_contains((string) ($spostamento['dettaglio'] ?? ''), 'Zona bassa')
+    );
+    verifica('Spostamento: ora presente', !empty($spostamento['ora']));
+
+    $spostamentoRifiutato = false;
+    try {
+        salva_spostamento($pdoTest, $idSessione, 'video', 'Zona alta', 'Zona alta');
+    } catch (InvalidArgumentException $e) {
+        $spostamentoRifiutato = true;
+    }
+    verifica('Spostamento verso la stessa zona rifiutato dal salvataggio', $spostamentoRifiutato);
 } catch (Throwable $e) {
     verifica('Database di test disponibile', false);
     echo '  Dettaglio: ' . $e->getMessage() . "\n";
@@ -450,6 +551,57 @@ foreach ($casiApiAzione as $indice => [$post, $fraseAttesa]) {
     verifica(
         'API azione: nessun avviso PHP per valore non valido (caso ' . ($indice + 1) . ')',
         trim($rispostaApiValore['errore']) === ''
+    );
+}
+
+$casiApiSpostamento = [
+    [
+        'zona non valida',
+        [
+            'sessione_id' => '1',
+            'tipo' => 'sposta',
+            'elemento' => 'immagine',
+            'valore_prima' => 'Zona alta',
+            'valore_dopo' => 'Zona inesistente',
+        ],
+        'zona',
+    ],
+    [
+        'elemento non valido',
+        [
+            'sessione_id' => '1',
+            'tipo' => 'sposta',
+            'elemento' => 'testo',
+            'valore_prima' => 'Zona alta',
+            'valore_dopo' => 'Zona bassa',
+        ],
+        'elemento',
+    ],
+    [
+        'zona di arrivo uguale alla partenza',
+        [
+            'sessione_id' => '1',
+            'tipo' => 'sposta',
+            'elemento' => 'video',
+            'valore_prima' => 'Zona alta',
+            'valore_dopo' => 'Zona alta',
+        ],
+        'diversa',
+    ],
+];
+
+foreach ($casiApiSpostamento as [$descrizione, $post, $fraseAttesa]) {
+    $rispostaApiSpostamento = esegui_api_cli($radice, 'api/azione.php', $post);
+    $jsonSpostamento = json_decode($rispostaApiSpostamento['uscita'], true);
+    verifica(
+        'API spostamento: ' . $descrizione . ' rifiutato',
+        is_array($jsonSpostamento)
+            && ($jsonSpostamento['ok'] ?? null) === false
+            && str_contains((string) ($jsonSpostamento['errore'] ?? ''), $fraseAttesa)
+    );
+    verifica(
+        'API spostamento: nessun avviso PHP per ' . $descrizione,
+        trim($rispostaApiSpostamento['errore']) === ''
     );
 }
 

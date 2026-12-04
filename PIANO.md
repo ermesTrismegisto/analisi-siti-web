@@ -187,10 +187,11 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **File coinvolti:**
 - `analizza.php`
-- `js/editor.js`, `js/app.js`
+- `js/editor.js`
 - `css/stile.css`
 - `api/azione.php`, `inc/azioni.php`
 - `pagine-prova/base.html` (con immagine, bottone e video di prova)
+- `pagine-prova/base.css`, `pagine-prova/immagine-prova.svg`
 - `tests/run.php`
 
 **Test automatico da scrivere:**
@@ -215,7 +216,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **Commit suggerito:** `passo 4: spostamento con drag and drop e alternativa accessibile`
 
-**Stato:** da fare
+**Stato:** fatto (codice e test automatici; user test con gli studenti da svolgere)
+
+**Verifica eseguita:** 203 verifiche automatiche superate; browser headless a 360 px con trascinamento dell'immagine, selezione del bottone con Invio e spostamento con "Metti qui", trascinamento del video con il tocco; nessun ricaricamento, nessuno scorrimento orizzontale e nessun errore in console; le tre azioni `sposta` sono state salvate nel database con elemento, zona di partenza, zona di arrivo, valore prima, valore dopo, dettaglio e ora. Le sessioni di prova sono state rimosse dopo la verifica.
 
 ---
 

@@ -51,3 +51,53 @@ function salva_azione(
 
     return (int) $pdo->lastInsertId();
 }
+
+function zone_spostamento(): array
+{
+    return ['Zona alta', 'Zona bassa'];
+}
+
+function elementi_spostabili(): array
+{
+    return ['immagine', 'bottone', 'video'];
+}
+
+function zona_spostamento_valida(string $zona): bool
+{
+    return in_array($zona, zone_spostamento(), true);
+}
+
+function elemento_spostabile_valido(string $elemento): bool
+{
+    return in_array($elemento, elementi_spostabili(), true);
+}
+
+function salva_spostamento(
+    PDO $pdo,
+    int $sessioneId,
+    string $elemento,
+    string $zonaPartenza,
+    string $zonaArrivo
+): int {
+    if (!elemento_spostabile_valido($elemento)) {
+        throw new InvalidArgumentException('Elemento da spostare non valido.');
+    }
+
+    if (!zona_spostamento_valida($zonaPartenza) || !zona_spostamento_valida($zonaArrivo)) {
+        throw new InvalidArgumentException('Zona di spostamento non valida.');
+    }
+
+    if ($zonaPartenza === $zonaArrivo) {
+        throw new InvalidArgumentException('La zona di arrivo deve essere diversa da quella di partenza.');
+    }
+
+    return salva_azione(
+        $pdo,
+        $sessioneId,
+        'sposta',
+        $elemento,
+        $zonaPartenza,
+        $zonaArrivo,
+        'Spostato da ' . $zonaPartenza . ' a ' . $zonaArrivo
+    );
+}

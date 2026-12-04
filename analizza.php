@@ -88,6 +88,7 @@ function h(string $valore): string
                 <section class="editor" data-sessione-id="<?= (int) $id ?>" aria-labelledby="titolo-editor">
                     <h2 id="titolo-editor">Modifica la pagina</h2>
                     <p class="aiuto">La pagina cambia subito. Ogni modifica viene salvata nel report.</p>
+                    <p class="aiuto">Per spostare un oggetto: trascinalo in una zona, oppure selezionalo e premi "Metti qui".</p>
                     <div class="controlli-griglia">
                         <div class="controllo">
                             <label for="controllo-font">Grandezza del testo</label>

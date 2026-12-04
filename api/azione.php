@@ -43,22 +43,52 @@ if ($tipo === 'colore' && (!valida_colore_esadecimale($valorePrima) || !valida_c
     risposta_json(422, errore_json('Il colore deve essere in formato #RRGGBB.'));
 }
 
+if ($tipo === 'sposta') {
+    if (!elemento_spostabile_valido($elemento)) {
+        risposta_json(422, errore_json('L\'elemento da spostare non è valido. Usa immagine, bottone o video.'));
+    }
+
+    $zonaPartenza = $valorePrima ?? '';
+    $zonaArrivo = $valoreDopo ?? '';
+
+    if (!zona_spostamento_valida($zonaPartenza) || !zona_spostamento_valida($zonaArrivo)) {
+        risposta_json(422, errore_json('La zona di partenza o di arrivo non è valida.'));
+    }
+
+    if ($zonaPartenza === $zonaArrivo) {
+        risposta_json(422, errore_json('La zona di arrivo deve essere diversa da quella di partenza.'));
+    }
+}
+
 try {
     $pdo = connessione_db();
     if (trova_sessione($pdo, $sessioneId) === null) {
         risposta_json(404, errore_json('Sessione non trovata.'));
     }
 
-    $idAzione = salva_azione(
-        $pdo,
-        $sessioneId,
-        $tipo,
-        $elemento,
-        $valorePrima,
-        $valoreDopo,
-        $dettaglio
-    );
+    if ($tipo === 'sposta') {
+        $idAzione = salva_spostamento(
+            $pdo,
+            $sessioneId,
+            $elemento,
+            (string) $valorePrima,
+            (string) $valoreDopo
+        );
+    } else {
+        $idAzione = salva_azione(
+            $pdo,
+            $sessioneId,
+            $tipo,
+            $elemento,
+            $valorePrima,
+            $valoreDopo,
+            $dettaglio
+        );
+    }
+
     risposta_json(201, ['ok' => true, 'azione_id' => $idAzione]);
+} catch (InvalidArgumentException $e) {
+    risposta_json(422, errore_json($e->getMessage()));
 } catch (PDOException $e) {
     error_log('Errore salvataggio azione: ' . $e->getMessage());
     risposta_json(500, errore_json('Non è stato possibile salvare l\'azione. Riprova.'));

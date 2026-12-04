@@ -88,6 +88,10 @@ body {
     color: #52606d;
 }
 
+.aiuto + .aiuto {
+    margin-top: 0.35rem;
+}
+
 .aiuto a {
     color: var(--colore-primario);
 }

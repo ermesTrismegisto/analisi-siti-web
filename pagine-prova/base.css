@@ -45,9 +45,125 @@ h2 {
     cursor: pointer;
 }
 
-#contenuto {
-    margin-top: 1.5rem;
-    padding: 1rem;
-    border: 1px solid var(--colore-elemento);
+.istruzioni-spostamento {
+    margin: 0 0 1rem;
+    padding: 0.75rem;
+    background: #f1f5f9;
+    border-left: 4px solid var(--colore-elemento);
     border-radius: 6px;
+}
+
+.zone-spostamento {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.zona {
+    min-width: 0;
+    padding: 0.75rem;
+    background: #f8fafc;
+    border: 2px dashed #94a3b8;
+    border-radius: 8px;
+}
+
+.zona.zona-destinazione {
+    background: #fffbeb;
+    border-color: #f59e0b;
+}
+
+.zona.zona-sopra {
+    background: #f0fdf4;
+    border-color: #16a34a;
+}
+
+.zona h2 {
+    margin: 0 0 0.5rem;
+}
+
+.oggetti-zona {
+    display: grid;
+    gap: 0.75rem;
+    min-height: 150px;
+    align-content: start;
+}
+
+.oggetto {
+    max-width: 100%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.oggetto:focus-visible,
+.oggetto.selezionato {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+}
+
+.oggetto.trascinato {
+    opacity: 0.45;
+}
+
+.oggetto-immagine {
+    width: min(100%, 280px);
+    height: auto;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.oggetto-video {
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 16 / 9;
+    background: #000000 url("immagine-prova.svg") center / cover no-repeat;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.pulsante.oggetto {
+    justify-self: start;
+    min-height: 44px;
+}
+
+.metti-qui {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    font: inherit;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--colore-elemento);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.metti-qui:disabled {
+    color: #475569;
+    background: #e2e8f0;
+    cursor: not-allowed;
+}
+
+.metti-qui:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+}
+
+.stato-movimento {
+    min-height: 1.5em;
+    margin: 0.75rem 0 0;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .zone-spostamento {
+        grid-template-columns: 1fr;
+    }
+
+    .oggetti-zona {
+        min-height: 120px;
+    }
 }

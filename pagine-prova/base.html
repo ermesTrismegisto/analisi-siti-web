@@ -15,15 +15,75 @@
 
     <main class="contenuto">
         <section class="pannello">
-            <h2>Benvenuto</h2>
-            <p>Questa pagina contiene un titolo, un testo, un collegamento e un pulsante.</p>
-            <p><a href="#contenuto">Vai al contenuto</a></p>
-            <p><button class="pulsante" type="button">Pulsante di prova</button></p>
+            <h2>Sposta gli oggetti</h2>
+            <p><a href="#istruzioni-spostamento">Vai alle istruzioni per spostare gli oggetti</a></p>
+            <p id="istruzioni-spostamento" class="istruzioni-spostamento">
+                Per spostare un oggetto con la tastiera: premi Tab fino all'oggetto,
+                premi Invio o Spazio per selezionarlo, poi premi Tab fino alla zona
+                di destinazione e Invio su "Metti qui". Con il mouse o con il dito
+                puoi anche trascinare l'oggetto direttamente nella zona.
+            </p>
 
-            <div id="contenuto">
-                <h2>Contenuto</h2>
-                <p>Qui aggiungeremo immagini, video e altri elementi nei prossimi passi.</p>
+            <div class="zone-spostamento">
+                <section class="zona" id="zona-alta" data-zona="Zona alta" aria-labelledby="titolo-zona-alta">
+                    <h2 id="titolo-zona-alta">Zona alta</h2>
+                    <div class="oggetti-zona">
+                        <img
+                            class="oggetto oggetto-immagine"
+                            src="immagine-prova.svg"
+                            alt="Immagine di prova"
+                            tabindex="0"
+                            draggable="true"
+                            data-elemento="immagine"
+                            data-etichetta="Immagine di prova"
+                            aria-describedby="istruzioni-spostamento"
+                        >
+                        <button
+                            class="oggetto pulsante"
+                            type="button"
+                            tabindex="0"
+                            draggable="true"
+                            data-elemento="bottone"
+                            data-etichetta="Pulsante di prova"
+                            aria-describedby="istruzioni-spostamento"
+                        >Pulsante di prova</button>
+                    </div>
+                    <button
+                        class="metti-qui"
+                        type="button"
+                        data-zona-destinazione="Zona alta"
+                        aria-label="Metti qui in Zona alta"
+                        disabled
+                    >Metti qui</button>
+                </section>
+
+                <section class="zona" id="zona-bassa" data-zona="Zona bassa" aria-labelledby="titolo-zona-bassa">
+                    <h2 id="titolo-zona-bassa">Zona bassa</h2>
+                    <div class="oggetti-zona">
+                        <video
+                            class="oggetto oggetto-video"
+                            poster="immagine-prova.svg"
+                            tabindex="0"
+                            draggable="true"
+                            data-elemento="video"
+                            data-etichetta="Video di prova"
+                            aria-label="Video di prova"
+                            aria-describedby="istruzioni-spostamento"
+                            muted
+                            playsinline
+                        ></video>
+                    </div>
+                    <button
+                        class="metti-qui"
+                        type="button"
+                        data-zona-destinazione="Zona bassa"
+                        aria-label="Metti qui in Zona bassa"
+                        disabled
+                    >Metti qui</button>
+                </section>
             </div>
+
+            <p class="stato-movimento" role="status" aria-live="polite"></p>
         </section>
     </main>
 </body>
