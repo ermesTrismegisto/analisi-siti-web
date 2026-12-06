@@ -83,6 +83,16 @@ function h(string $valore): string
                 </dl>
             </div>
 
+            <section class="esportazione" aria-labelledby="titolo-esportazione">
+                <h2 id="titolo-esportazione">Esporta il report</h2>
+                <p class="aiuto">
+                    Scarica tutte le azioni e tutti i segnali di questa sessione in un file CSV,
+                    apribile con Excel o Fogli Google.
+                </p>
+                <a class="pulsante" href="api/esporta.php?id=<?= (int) $id ?>" download>Scarica CSV</a>
+                <p class="aiuto">Il download inizia subito. Il file contiene una riga per ogni azione o segnale.</p>
+            </section>
+
             <?php if ($erroreUrl !== ''): ?>
                 <div class="errore" role="alert">
                     <p><?= h($erroreUrl) ?></p>

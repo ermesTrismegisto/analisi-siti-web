@@ -25,6 +25,19 @@ function trova_sessione(PDO $pdo, int $id): ?array
     return $sessione === false ? null : $sessione;
 }
 
+function elenca_azioni_sessione(PDO $pdo, int $sessioneId): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT id, tipo, elemento, valore_prima, valore_dopo, dettaglio, ora
+         FROM azioni
+         WHERE sessione_id = :sessione_id
+         ORDER BY ora, id'
+    );
+    $stmt->execute([':sessione_id' => $sessioneId]);
+
+    return $stmt->fetchAll();
+}
+
 function salva_azione(
     PDO $pdo,
     int $sessioneId,

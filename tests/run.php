@@ -110,9 +110,16 @@ function colonne_tabella(PDO $pdo, string $tabella): array
     return $colonne;
 }
 
-function esegui_api_cli(string $radice, string $file, array $post): array
-{
-    $codice = '$_SERVER["REQUEST_METHOD"] = "POST"; $_POST = ' . var_export($post, true)
+function esegui_api_cli(
+    string $radice,
+    string $file,
+    array $post,
+    string $metodo = 'POST',
+    array $get = []
+): array {
+    $codice = '$_SERVER["REQUEST_METHOD"] = ' . var_export($metodo, true)
+        . '; $_POST = ' . var_export($post, true)
+        . '; $_GET = ' . var_export($get, true)
         . '; require ' . var_export($file, true) . ';';
 
     $descrittori = [
@@ -133,6 +140,25 @@ function esegui_api_cli(string $radice, string $file, array $post): array
     return ['uscita' => (string) $uscita, 'errore' => (string) $errore];
 }
 
+function leggi_csv(string $csv): array
+{
+    $flusso = fopen('php://temp', 'r+');
+    if ($flusso === false) {
+        return [];
+    }
+
+    fwrite($flusso, $csv);
+    rewind($flusso);
+
+    $righe = [];
+    while (($riga = fgetcsv($flusso, 0, ',', '"', '')) !== false) {
+        $righe[] = $riga;
+    }
+
+    fclose($flusso);
+    return $righe;
+}
+
 $file_minimi = [
     'index.php',
     'analizza.php',
@@ -141,10 +167,12 @@ $file_minimi = [
     'inc/validazione.php',
     'inc/azioni.php',
     'inc/segnali.php',
+    'inc/csv.php',
     'inc/api.php',
     'api/sessione.php',
     'api/azione.php',
     'api/segnale.php',
+    'api/esporta.php',
     'sql/schema.sql',
     'css/stile.css',
     'js/app.js',
@@ -281,6 +309,17 @@ verifica(
     'Analizzatore: script dei segnali caricato',
     str_contains($analizzatore, 'src="js/segnali.js"')
 );
+verifica(
+    'Analizzatore: pulsante Scarica CSV presente',
+    str_contains($analizzatore, 'Scarica CSV')
+        && str_contains($analizzatore, 'api/esporta.php?id=')
+        && str_contains($analizzatore, 'download')
+);
+verifica(
+    'Analizzatore: esportazione CSV spiegata in italiano',
+    str_contains($analizzatore, 'Esporta il report')
+        && str_contains($analizzatore, 'Excel o Fogli Google')
+);
 
 $paginaProva = (string) file_get_contents(percorso($radice, 'pagine-prova/base.html'));
 verifica('Pagina di prova: titolo presente', str_contains($paginaProva, '<h1'));
@@ -349,6 +388,7 @@ verifica('Immagine di prova SVG presente', str_contains($immagineProva, '<svg'))
 
 require_once percorso($radice, 'inc/azioni.php');
 require_once percorso($radice, 'inc/segnali.php');
+require_once percorso($radice, 'inc/csv.php');
 verifica('Esiste la funzione zone_spostamento', function_exists('zone_spostamento'));
 verifica('Esiste la funzione elementi_spostabili', function_exists('elementi_spostabili'));
 verifica('Esiste la funzione zona_spostamento_valida', function_exists('zona_spostamento_valida'));
@@ -409,6 +449,13 @@ verifica('Esiste la funzione tipo_segnale_valido', function_exists('tipo_segnale
 verifica('Esiste la funzione etichette_segnali', function_exists('etichette_segnali'));
 verifica('Esiste la funzione soglie_segnali', function_exists('soglie_segnali'));
 verifica('Esiste la funzione salva_segnale', function_exists('salva_segnale'));
+verifica('Esiste la funzione elenca_azioni_sessione', function_exists('elenca_azioni_sessione'));
+verifica('Esiste la funzione elenca_segnali_sessione', function_exists('elenca_segnali_sessione'));
+verifica('Esiste la funzione intestazioni_csv', function_exists('intestazioni_csv'));
+verifica('Esiste la funzione righe_csv_sessione', function_exists('righe_csv_sessione'));
+verifica('Esiste la funzione genera_csv', function_exists('genera_csv'));
+verifica('Esiste la funzione csv_con_bom', function_exists('csv_con_bom'));
+verifica('Esiste la funzione nome_file_csv', function_exists('nome_file_csv'));
 
 if (function_exists('tipi_segnale_validi')) {
     verifica(
@@ -440,6 +487,63 @@ if (function_exists('soglie_segnali')) {
     verifica('Soglia di caricamento lento definita', ($soglie['caricamento_ms'] ?? 0) === 1500);
     verifica('Soglia in pixel per lo spostamento del layout definita', ($soglie['layout_px'] ?? 0) === 40);
     verifica('Soglia CLS di riserva per il layout definita', ($soglie['layout'] ?? 0) === 0.1);
+}
+
+if (function_exists('intestazioni_csv')) {
+    verifica(
+        'CSV: intestazioni di colonna in italiano',
+        intestazioni_csv() === [
+            'pseudonimo',
+            'url',
+            'tipo_record',
+            'azione',
+            'elemento',
+            'valore_prima',
+            'valore_dopo',
+            'dettaglio',
+            'ora',
+        ]
+    );
+}
+
+if (function_exists('genera_csv') && function_exists('intestazioni_csv')) {
+    $csvVuoto = genera_csv([]);
+    $righeCsvVuoto = leggi_csv($csvVuoto);
+    verifica('CSV: sessione senza dati produce solo intestazione', count($righeCsvVuoto) === 1);
+    verifica('CSV: intestazione del file vuoto corretta', ($righeCsvVuoto[0] ?? []) === intestazioni_csv());
+
+    $csvAccenti = genera_csv([[
+        'pseudonimo' => 'Città',
+        'url' => 'http://localhost/pagine-prova/base.html',
+        'tipo_record' => 'Azione',
+        'azione' => 'font',
+        'elemento' => 'Testo è',
+        'valore_prima' => '12',
+        'valore_dopo' => '16',
+        'dettaglio' => 'Dettaglio più lungo',
+        'ora' => '2026-12-06 10:00:00',
+    ]]);
+    verifica(
+        'CSV: contenuto UTF-8 con accenti',
+        mb_check_encoding($csvAccenti, 'UTF-8')
+            && str_contains($csvAccenti, 'Città')
+            && str_contains($csvAccenti, 'è')
+    );
+}
+
+if (function_exists('csv_con_bom')) {
+    verifica(
+        'CSV: BOM UTF-8 per i fogli di calcolo',
+        str_starts_with(csv_con_bom('pseudonimo'), "\xEF\xBB\xBF")
+    );
+}
+
+if (function_exists('nome_file_csv')) {
+    $nomeFile = nome_file_csv(['id' => 12, 'pseudonimo' => 'Città È!']);
+    verifica(
+        'CSV: nome del file leggibile e sicuro',
+        $nomeFile === 'report-Citta-E-12.csv'
+    );
 }
 
 verifica('Esiste la funzione e_url_locale', function_exists('e_url_locale'));
@@ -713,6 +817,19 @@ verifica(
         && str_contains($cssStile, 'overflow-wrap: anywhere')
 );
 verifica(
+    'CSS analizzatore: sezione di esportazione CSV',
+    str_contains($cssStile, '.esportazione {')
+        && str_contains($cssStile, '.esportazione h2')
+        && str_contains($cssStile, '.esportazione .pulsante')
+);
+verifica(
+    'CSS analizzatore: pulsante CSV raggiungibile a 360 px',
+    preg_match(
+        '/\.esportazione \.pulsante \{[^}]*display:\s*block;[^}]*width:\s*100%;/s',
+        $cssStile
+    ) === 1
+);
+verifica(
     'CSS pagina di prova: spazio per il layout instabile',
     str_contains($cssBase, '.spazio-instabile')
         && str_contains($cssBase, '.spazio-instabile.attivo')
@@ -924,6 +1041,102 @@ try {
         $segnaleElementoRifiutato = true;
     }
     verifica('Segnale di permanenza senza elemento rifiutato dal salvataggio', $segnaleElementoRifiutato);
+
+    salva_azione(
+        $pdoTest,
+        $idSessione,
+        'prova',
+        "Elemento, \"speciale\"\nseconda riga",
+        'prima, con virgola',
+        'dopo "virgolette"',
+        "dettaglio\nmultilinea"
+    );
+
+    $conteggioAzioni = (int) $pdoTest->query('SELECT COUNT(*) FROM azioni')->fetchColumn();
+    $conteggioSegnali = (int) $pdoTest->query('SELECT COUNT(*) FROM segnali')->fetchColumn();
+    $righeCsv = righe_csv_sessione($pdoTest, $idSessione);
+    $intestazioniCsv = intestazioni_csv();
+    $righeCsvLette = array_slice(leggi_csv(genera_csv($righeCsv)), 1);
+
+    verifica(
+        'Elenco azioni della sessione',
+        count(elenca_azioni_sessione($pdoTest, $idSessione)) === $conteggioAzioni
+    );
+    verifica(
+        'Elenco segnali della sessione',
+        count(elenca_segnali_sessione($pdoTest, $idSessione)) === $conteggioSegnali
+    );
+    verifica(
+        'CSV: azioni e segnali esportati nello stesso file',
+        count($righeCsv) === $conteggioAzioni + $conteggioSegnali
+    );
+    verifica(
+        'CSV: tipo_record distingue azioni e segnali',
+        in_array('Azione', array_column($righeCsv, 'tipo_record'), true)
+            && in_array('Segnale', array_column($righeCsv, 'tipo_record'), true)
+    );
+
+    $righeCsvAssociative = [];
+    foreach ($righeCsvLette as $rigaLetta) {
+        if (count($rigaLetta) === count($intestazioniCsv)) {
+            $righeCsvAssociative[] = array_combine($intestazioniCsv, $rigaLetta);
+        }
+    }
+
+    $rigaSpeciale = null;
+    foreach ($righeCsvAssociative as $riga) {
+        if (($riga['elemento'] ?? '') === "Elemento, \"speciale\"\nseconda riga") {
+            $rigaSpeciale = $riga;
+            break;
+        }
+    }
+    verifica(
+        'CSV: virgole, virgolette e a capo gestiti correttamente',
+        $rigaSpeciale !== null
+            && ($rigaSpeciale['valore_prima'] ?? null) === 'prima, con virgola'
+            && ($rigaSpeciale['valore_dopo'] ?? null) === 'dopo "virgolette"'
+            && ($rigaSpeciale['dettaglio'] ?? null) === "dettaglio\nmultilinea"
+    );
+
+    $rigaSpostamento = null;
+    $rigaPermanenza = null;
+    foreach ($righeCsvAssociative as $riga) {
+        if (($riga['tipo_record'] ?? '') === 'Azione' && ($riga['azione'] ?? '') === 'sposta') {
+            $rigaSpostamento = $riga;
+        }
+        if (($riga['tipo_record'] ?? '') === 'Segnale' && ($riga['azione'] ?? '') === 'permanenza') {
+            $rigaPermanenza = $riga;
+        }
+    }
+
+    verifica(
+        'CSV: azione esportata con valore prima e dopo',
+        $rigaSpostamento !== null
+            && ($rigaSpostamento['valore_prima'] ?? null) === 'Zona alta'
+            && ($rigaSpostamento['valore_dopo'] ?? null) === 'Zona bassa'
+    );
+    verifica(
+        'CSV: segnale esportato con valore e elemento',
+        $rigaPermanenza !== null
+            && ($rigaPermanenza['elemento'] ?? null) === 'Pulsante di prova'
+            && ($rigaPermanenza['valore_prima'] ?? null) === ''
+            && ($rigaPermanenza['valore_dopo'] ?? null) === '2,7 secondi'
+    );
+
+    $righeComplete = true;
+    foreach ($righeCsv as $riga) {
+        if (($riga['pseudonimo'] ?? null) !== 'StudenteTest' || ($riga['url'] ?? null) !== $urlProva) {
+            $righeComplete = false;
+        }
+    }
+    verifica('CSV: pseudonimo e URL presenti in ogni riga', $righeComplete);
+
+    $idSessioneVuota = crea_sessione($pdoTest, 'SessioneVuota', $urlProva);
+    $righeVuote = righe_csv_sessione($pdoTest, $idSessioneVuota);
+    verifica(
+        'CSV: sessione senza dati produce solo intestazione',
+        $righeVuote === [] && count(leggi_csv(genera_csv($righeVuote))) === 1
+    );
 } catch (Throwable $e) {
     verifica('Database di test disponibile', false);
     echo '  Dettaglio: ' . $e->getMessage() . "\n";
@@ -1136,6 +1349,32 @@ foreach ($casiApiSegnale as [$descrizione, $post, $fraseAttesa]) {
         trim($rispostaApiSegnaleCaso['errore']) === ''
     );
 }
+
+$rispostaApiEsportaPost = esegui_api_cli($radice, 'api/esporta.php', []);
+$jsonEsportaPost = json_decode($rispostaApiEsportaPost['uscita'], true);
+verifica(
+    'API esporta: metodo non consentito rifiutato',
+    is_array($jsonEsportaPost)
+        && ($jsonEsportaPost['ok'] ?? null) === false
+        && str_contains((string) ($jsonEsportaPost['errore'] ?? ''), 'GET')
+);
+verifica('API esporta: nessun avviso PHP per metodo non valido', trim($rispostaApiEsportaPost['errore']) === '');
+
+$rispostaApiEsportaId = esegui_api_cli(
+    $radice,
+    'api/esporta.php',
+    [],
+    'GET',
+    ['id' => '0']
+);
+$jsonEsportaId = json_decode($rispostaApiEsportaId['uscita'], true);
+verifica(
+    'API esporta: sessione non valida rifiutata',
+    is_array($jsonEsportaId)
+        && ($jsonEsportaId['ok'] ?? null) === false
+        && str_contains((string) ($jsonEsportaId['errore'] ?? ''), 'sessione')
+);
+verifica('API esporta: nessun avviso PHP per sessione non valida', trim($rispostaApiEsportaId['errore']) === '');
 
 echo "\n{$totale} verifiche, {$fallimenti} fallite.\n";
 exit($fallimenti === 0 ? 0 : 1);

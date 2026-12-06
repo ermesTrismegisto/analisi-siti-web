@@ -179,6 +179,31 @@ body {
     font-size: 0.95rem;
 }
 
+.esportazione {
+    margin: 1rem 0;
+    padding: 1rem;
+    background: #ffffff;
+    border: 1px solid var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.esportazione h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.2rem;
+}
+
+.esportazione .aiuto {
+    margin: 0 0 0.75rem;
+}
+
+.esportazione .pulsante {
+    margin-top: 0;
+}
+
+.esportazione .pulsante + .aiuto {
+    margin: 0.75rem 0 0;
+}
+
 .area-lavoro {
     min-height: 320px;
     padding: 1rem;
@@ -485,6 +510,15 @@ body {
 
     .segnali {
         padding: 0.9rem;
+    }
+
+    .esportazione {
+        padding: 0.9rem;
+    }
+
+    .esportazione .pulsante {
+        display: block;
+        width: 100%;
     }
 
     .segnale {

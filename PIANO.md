@@ -10,10 +10,10 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 | 1 | Salvare pseudonimo, URL e azioni nel database | fatto (codice e test automatici; user test da svolgere) |
 | 2 | Mostrare la pagina da analizzare dentro l'analizzatore, anche su smartphone | fatto (codice e test automatici; user test da svolgere) |
 | 3 | Modificare font con barra, grandezza bottoni e colori in tempo reale | fatto (codice e test automatici; user test da svolgere) |
-| 4 | Spostare oggetti, immagini, bottoni e video con drag & drop e alternativa accessibile | da fare |
-| 5 | Copiare, tagliare, incollare e cancellare oggetti, immagini e video | da fare |
-| 6 | Rilevare e salvare i segnali di frustrazione | da fare |
-| 7 | Esportare azioni e segnali in CSV con intestazioni italiane | da fare |
+| 4 | Spostare oggetti, immagini, bottoni e video con drag & drop e alternativa accessibile | fatto (codice e test automatici; user test da svolgere) |
+| 5 | Copiare, tagliare, incollare e cancellare oggetti, immagini e video | fatto (codice e test automatici; user test da svolgere) |
+| 6 | Rilevare e salvare i segnali di frustrazione | fatto (codice e test automatici; user test da svolgere) |
+| 7 | Esportare azioni e segnali in CSV con intestazioni italiane | fatto (codice e test automatici; user test da svolgere) |
 
 ## Nota di perimetro
 
@@ -339,7 +339,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **Commit suggerito:** `passo 7: esportazione csv di azioni e segnali`
 
-**Stato:** da fare
+**Stato:** fatto (codice e test automatici; user test con gli studenti da svolgere)
+
+**Verifica eseguita:** 410 verifiche automatiche superate. Il CSV contiene le nove intestazioni richieste, esporta azioni e segnali nello stesso file con `tipo_record` uguale a `Azione` o `Segnale`, gestisce virgole, virgolette e a capo e, per una sessione senza dati, produce solo l'intestazione. Il file è UTF-8 con BOM per Excel e il nome è `report-<pseudonimo>-<id>.csv`, con caratteri non validi sostituiti. L'API risponde con HTTP 200, `Content-Type: text/csv; charset=UTF-8` e `Content-Disposition: attachment`. Verificati 7 controlli nel browser headless a 360 px: sezione di esportazione visibile, link alla sessione con attributo `download`, pulsante "Scarica CSV" largo 305 px e alto 48 px raggiungibile con il tocco, nessuno scorrimento orizzontale, download avviato, file con BOM, UTF-8 e intestazioni italiane, azioni e segnali presenti, nessuna eccezione JavaScript. La sessione di prova `CoppiaCSV` (3 azioni e 2 segnali) ha prodotto il file `report-CoppiaCSV-26.csv`, poi è stata rimossa. La prova su un telefono reale e lo user test con gli studenti restano da svolgere.
 
 ---
 

@@ -32,6 +32,19 @@ function soglie_segnali(): array
     ];
 }
 
+function elenca_segnali_sessione(PDO $pdo, int $sessioneId): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT id, tipo, elemento, valore, dettaglio, ora
+         FROM segnali
+         WHERE sessione_id = :sessione_id
+         ORDER BY ora, id'
+    );
+    $stmt->execute([':sessione_id' => $sessioneId]);
+
+    return $stmt->fetchAll();
+}
+
 function salva_segnale(
     PDO $pdo,
     int $sessioneId,
