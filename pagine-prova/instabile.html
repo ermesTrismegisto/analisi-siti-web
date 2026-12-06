@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pagina instabile di prova</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="base.css">
+    <script src="instabile.js" defer></script>
+</head>
+<body>
+    <header class="intestazione">
+        <h1>Pagina instabile</h1>
+        <p>Questa pagina sposta il contenuto dopo il caricamento per la prova dei segnali.</p>
+    </header>
+
+    <div class="spazio-instabile" aria-hidden="true"></div>
+
+    <main class="contenuto">
+        <section class="pannello">
+            <h2>Contenuto che si sposta</h2>
+            <p>Dopo un attimo il contenuto scende di colpo.</p>
+            <p><a href="#dettaglio-instabile">Vai al dettaglio della prova</a></p>
+            <button class="pulsante" type="button" data-etichetta="Bottone della pagina instabile">Bottone di prova</button>
+            <p id="dettaglio-instabile">Osserva il pannello dei segnali: deve comparire il layout instabile.</p>
+        </section>
+    </main>
+</body>
+</html>

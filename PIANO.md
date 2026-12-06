@@ -272,7 +272,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 - `css/stile.css`
 - `api/segnale.php`, `inc/segnali.php`
 - `sql/schema.sql`
-- `pagine-prova/base.html`, `pagine-prova/lenta.html`, `pagine-prova/instabile.html`
+- `pagine-prova/base.html`, `pagine-prova/base.css`
+- `pagine-prova/lenta.html`, `pagine-prova/lenta.js`
+- `pagine-prova/instabile.html`, `pagine-prova/instabile.js`
 - `tests/run.php`
 
 **Test automatico da scrivere:**
@@ -298,7 +300,9 @@ Piano di sviluppo a piccoli passi. Ogni passo lascia l'app avviabile e utilizzab
 
 **Commit suggerito:** `passo 6: rilevamento e salvataggio dei segnali di frustrazione`
 
-**Stato:** da fare
+**Stato:** fatto (codice e test automatici; user test con gli studenti da svolgere)
+
+**Verifica eseguita:** 376 verifiche automatiche superate; 9 controlli nel browser headless a 360 px con pannello leggibile, nessuna sovrapposizione con la pagina e nessuno scorrimento orizzontale. Verificati il tempo di permanenza su un bottone con il mouse e su un link con il tocco, tre ritorni nella Zona alta con eventi di tocco, il caricamento lento della pagina di prova e il layout instabile dopo lo spostamento del contenuto. I cinque segnali sono stati salvati nel database con sessione, tipo, elemento o zona, valore, dettaglio e ora: permanenza su "Pulsante di prova" (2,5 secondi), permanenza sul link delle istruzioni (2,5 secondi), tre visite nella "Zona alta", caricamento lento (2,3 secondi) e layout instabile (355 px). La sessione di prova è stata rimossa dopo la verifica.
 
 ---
 

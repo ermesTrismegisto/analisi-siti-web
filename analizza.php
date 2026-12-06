@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/inc/azioni.php';
 require_once __DIR__ . '/inc/db.php';
+require_once __DIR__ . '/inc/segnali.php';
 require_once __DIR__ . '/inc/validazione.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -10,6 +11,8 @@ $sessione = null;
 $errore = '';
 $erroreUrl = '';
 $urlIframe = '';
+$soglieSegnali = soglie_segnali();
+$etichetteSegnali = etichette_segnali();
 
 if ($id === false || $id === null || $id <= 0) {
     $errore = 'Nessuna sessione selezionata. Torna alla home per iniziare.';
@@ -50,6 +53,7 @@ function h(string $valore): string
     <link rel="stylesheet" href="css/stile.css">
     <script src="js/app.js" defer></script>
     <script src="js/editor.js" defer></script>
+    <script src="js/segnali.js" defer></script>
 </head>
 <body>
     <header class="intestazione">
@@ -150,6 +154,24 @@ function h(string $valore): string
                         title="Pagina da analizzare"
                         src="<?= $urlIframe ?>"
                     ></iframe>
+                </section>
+
+                <section
+                    class="segnali"
+                    data-sessione-id="<?= (int) $id ?>"
+                    data-soglia-permanenza="<?= (int) $soglieSegnali['permanenza_ms'] ?>"
+                    data-visite-ritorno="<?= (int) $soglieSegnali['visite_ritorno'] ?>"
+                    data-soglia-caricamento="<?= (int) $soglieSegnali['caricamento_ms'] ?>"
+                    data-soglia-layout="<?= (int) $soglieSegnali['layout_px'] ?>"
+                    data-etichette='<?= h((string) json_encode($etichetteSegnali, JSON_UNESCAPED_UNICODE)) ?>'
+                    aria-labelledby="titolo-segnali"
+                >
+                    <h2 id="titolo-segnali">Segnali di frustrazione</h2>
+                    <p class="aiuto">Il pannello si aggiorna mentre usi la pagina. Mostra attese sui comandi, ritorni nelle zone, caricamenti lenti e spostamenti del layout.</p>
+                    <ul class="elenco-segnali" role="log" aria-live="polite" aria-relevant="additions">
+                        <li class="segnale-vuoto">Nessun segnale rilevato per ora.</li>
+                    </ul>
+                    <p class="stato-segnali" role="status">In ascolto della pagina…</p>
                 </section>
             <?php endif; ?>
         <?php endif; ?>

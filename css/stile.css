@@ -362,6 +362,83 @@ body {
     color: #52606d;
 }
 
+.segnali {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    background: #ffffff;
+    border: 1px solid var(--colore-bordo);
+    border-radius: var(--raggio);
+}
+
+.segnali h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.2rem;
+}
+
+.segnali .aiuto {
+    margin: 0 0 0.75rem;
+}
+
+.elenco-segnali {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.segnale {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.7rem 0.8rem;
+    background: #fffbeb;
+    border-left: 4px solid #d97706;
+    border-radius: 6px;
+}
+
+.segnale-tipo {
+    font-size: 0.95rem;
+}
+
+.segnale-valore {
+    font-weight: 600;
+    color: #92400e;
+}
+
+.segnale-esito {
+    font-size: 0.85rem;
+    color: #52606d;
+}
+
+.segnale-salvato {
+    background: #f0fdf4;
+    border-left-color: #15803d;
+}
+
+.segnale-salvato .segnale-valore {
+    color: #166534;
+}
+
+.segnale-errore {
+    background: #fef2f2;
+    border-left-color: #b91c1c;
+}
+
+.segnale-errore .segnale-valore {
+    color: #991b1b;
+}
+
+.segnale-vuoto {
+    color: #52606d;
+    font-style: italic;
+}
+
+.stato-segnali {
+    margin: 0.75rem 0 0;
+    font-size: 0.9rem;
+    color: #52606d;
+}
+
 .segnaposto {
     margin: 0;
     color: #52606d;
@@ -404,6 +481,18 @@ body {
 
     .editor {
         padding: 0.75rem;
+    }
+
+    .segnali {
+        padding: 0.9rem;
+    }
+
+    .segnale {
+        padding: 0.65rem;
+    }
+
+    .segnale-valore {
+        overflow-wrap: anywhere;
     }
 
     .controlli-griglia {

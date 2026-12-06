@@ -140,16 +140,23 @@ $file_minimi = [
     'inc/db.php',
     'inc/validazione.php',
     'inc/azioni.php',
+    'inc/segnali.php',
     'inc/api.php',
     'api/sessione.php',
     'api/azione.php',
+    'api/segnale.php',
     'sql/schema.sql',
     'css/stile.css',
     'js/app.js',
     'js/editor.js',
+    'js/segnali.js',
     'pagine-prova/base.html',
     'pagine-prova/base.css',
     'pagine-prova/immagine-prova.svg',
+    'pagine-prova/lenta.html',
+    'pagine-prova/lenta.js',
+    'pagine-prova/instabile.html',
+    'pagine-prova/instabile.js',
     'tests/run.php',
 ];
 
@@ -249,6 +256,31 @@ verifica(
     str_contains($analizzatore, 'Per copiare, tagliare o cancellare')
         && str_contains($analizzatore, 'Per incollare')
 );
+verifica(
+    'Analizzatore: pannello dei segnali presente',
+    str_contains($analizzatore, 'class="segnali"')
+        && str_contains($analizzatore, 'Segnali di frustrazione')
+        && str_contains($analizzatore, 'Nessun segnale rilevato per ora')
+);
+verifica(
+    'Analizzatore: pannello dei segnali collegato alla sessione e alle soglie',
+    str_contains($analizzatore, 'data-sessione-id=')
+        && str_contains($analizzatore, 'data-soglia-permanenza=')
+        && str_contains($analizzatore, 'data-visite-ritorno=')
+        && str_contains($analizzatore, 'data-soglia-caricamento=')
+        && str_contains($analizzatore, 'data-soglia-layout=')
+        && str_contains($analizzatore, 'data-etichette=')
+);
+verifica(
+    'Analizzatore: pannello dei segnali annunciato agli screen reader',
+    str_contains($analizzatore, 'role="log"')
+        && str_contains($analizzatore, 'aria-live="polite"')
+        && str_contains($analizzatore, 'class="stato-segnali" role="status"')
+);
+verifica(
+    'Analizzatore: script dei segnali caricato',
+    str_contains($analizzatore, 'src="js/segnali.js"')
+);
 
 $paginaProva = (string) file_get_contents(percorso($radice, 'pagine-prova/base.html'));
 verifica('Pagina di prova: titolo presente', str_contains($paginaProva, '<h1'));
@@ -281,10 +313,42 @@ verifica(
         && str_contains($paginaProva, 'role="status"')
 );
 
+$paginaLenta = (string) file_get_contents(percorso($radice, 'pagine-prova/lenta.html'));
+verifica(
+    'Pagina lenta: contenuto e script locale',
+    str_contains($paginaLenta, 'Pagina lenta')
+        && str_contains($paginaLenta, 'src="lenta.js"')
+        && !str_contains($paginaLenta, 'http://')
+        && !str_contains($paginaLenta, 'https://')
+);
+$jsLenta = (string) file_get_contents(percorso($radice, 'pagine-prova/lenta.js'));
+verifica(
+    'Pagina lenta: ritardo simulato nel caricamento',
+    str_contains($jsLenta, 'Date.now()') && str_contains($jsLenta, 'while')
+);
+
+$paginaInstabile = (string) file_get_contents(percorso($radice, 'pagine-prova/instabile.html'));
+verifica(
+    'Pagina instabile: contenuto e script locale',
+    str_contains($paginaInstabile, 'Pagina instabile')
+        && str_contains($paginaInstabile, 'class="spazio-instabile"')
+        && str_contains($paginaInstabile, 'src="instabile.js"')
+        && !str_contains($paginaInstabile, 'http://')
+        && !str_contains($paginaInstabile, 'https://')
+);
+$jsInstabile = (string) file_get_contents(percorso($radice, 'pagine-prova/instabile.js'));
+verifica(
+    'Pagina instabile: spostamento del contenuto dopo il caricamento',
+    str_contains($jsInstabile, 'window.addEventListener(\'load\'')
+        && str_contains($jsInstabile, '.spazio-instabile')
+        && str_contains($jsInstabile, 'classList.add(\'attivo\')')
+);
+
 $immagineProva = (string) file_get_contents(percorso($radice, 'pagine-prova/immagine-prova.svg'));
 verifica('Immagine di prova SVG presente', str_contains($immagineProva, '<svg'));
 
 require_once percorso($radice, 'inc/azioni.php');
+require_once percorso($radice, 'inc/segnali.php');
 verifica('Esiste la funzione zone_spostamento', function_exists('zone_spostamento'));
 verifica('Esiste la funzione elementi_spostabili', function_exists('elementi_spostabili'));
 verifica('Esiste la funzione zona_spostamento_valida', function_exists('zona_spostamento_valida'));
@@ -338,6 +402,44 @@ if (function_exists('zona_spostamento_valida')) {
 if (function_exists('elemento_spostabile_valido')) {
     verifica('Immagine riconosciuta come spostabile', elemento_spostabile_valido('immagine'));
     verifica('Elemento non spostabile rifiutato', !elemento_spostabile_valido('testo'));
+}
+
+verifica('Esiste la funzione tipi_segnale_validi', function_exists('tipi_segnale_validi'));
+verifica('Esiste la funzione tipo_segnale_valido', function_exists('tipo_segnale_valido'));
+verifica('Esiste la funzione etichette_segnali', function_exists('etichette_segnali'));
+verifica('Esiste la funzione soglie_segnali', function_exists('soglie_segnali'));
+verifica('Esiste la funzione salva_segnale', function_exists('salva_segnale'));
+
+if (function_exists('tipi_segnale_validi')) {
+    verifica(
+        'Tipi di segnale previsti',
+        tipi_segnale_validi() === ['permanenza', 'ritorni', 'caricamento_lento', 'layout_instabile']
+    );
+}
+
+if (function_exists('tipo_segnale_valido')) {
+    verifica('Tipo permanenza riconosciuto', tipo_segnale_valido('permanenza'));
+    verifica('Tipo ritorni riconosciuto', tipo_segnale_valido('ritorni'));
+    verifica('Tipo caricamento lento riconosciuto', tipo_segnale_valido('caricamento_lento'));
+    verifica('Tipo layout instabile riconosciuto', tipo_segnale_valido('layout_instabile'));
+    verifica('Tipo di segnale non previsto rifiutato', !tipo_segnale_valido('click'));
+}
+
+if (function_exists('etichette_segnali')) {
+    $etichette = etichette_segnali();
+    verifica('Etichetta italiana del tempo di permanenza', ($etichette['permanenza'] ?? null) === 'Tempo di permanenza');
+    verifica('Etichetta italiana dei ritorni', ($etichette['ritorni'] ?? null) === 'Ritorni nella zona');
+    verifica('Etichetta italiana del caricamento lento', ($etichette['caricamento_lento'] ?? null) === 'Caricamento lento');
+    verifica('Etichetta italiana del layout instabile', ($etichette['layout_instabile'] ?? null) === 'Layout instabile');
+}
+
+if (function_exists('soglie_segnali')) {
+    $soglie = soglie_segnali();
+    verifica('Soglia di permanenza definita', ($soglie['permanenza_ms'] ?? 0) === 2500);
+    verifica('Numero di visite per i ritorni definito', ($soglie['visite_ritorno'] ?? 0) === 3);
+    verifica('Soglia di caricamento lento definita', ($soglie['caricamento_ms'] ?? 0) === 1500);
+    verifica('Soglia in pixel per lo spostamento del layout definita', ($soglie['layout_px'] ?? 0) === 40);
+    verifica('Soglia CLS di riserva per il layout definita', ($soglie['layout'] ?? 0) === 0.1);
 }
 
 verifica('Esiste la funzione e_url_locale', function_exists('e_url_locale'));
@@ -525,6 +627,59 @@ verifica(
         && str_contains($jsEditor, '.comandi-risultato')
 );
 
+$jsSegnali = (string) file_get_contents(percorso($radice, 'js/segnali.js'));
+verifica(
+    'Segnali JS: legge sessione, soglie ed etichette dal pannello',
+    str_contains($jsSegnali, 'dataset.sessioneId')
+        && str_contains($jsSegnali, 'sogliaPermanenza')
+        && str_contains($jsSegnali, 'visiteRitorno')
+        && str_contains($jsSegnali, 'sogliaCaricamento')
+        && str_contains($jsSegnali, 'sogliaLayout')
+        && str_contains($jsSegnali, 'dataset.etichette')
+);
+verifica(
+    'Segnali JS: gestisce i quattro tipi di segnale',
+    str_contains($jsSegnali, "'permanenza'")
+        && str_contains($jsSegnali, "'ritorni'")
+        && str_contains($jsSegnali, "'caricamento_lento'")
+        && str_contains($jsSegnali, "'layout_instabile'")
+);
+verifica(
+    'Segnali JS: tempo di permanenza su link e bottoni',
+    str_contains($jsSegnali, 'pointerover')
+        && str_contains($jsSegnali, 'focusin')
+        && str_contains($jsSegnali, 'setTimeout')
+        && str_contains($jsSegnali, 'formattaDurata')
+);
+verifica(
+    'Segnali JS: ritorni nelle zone anche con il tocco',
+    str_contains($jsSegnali, 'pointerdown')
+        && str_contains($jsSegnali, 'visiteZone')
+        && str_contains($jsSegnali, 'zonaCorrente')
+);
+verifica(
+    'Segnali JS: caricamento lento misurato con la Navigation Timing',
+    str_contains($jsSegnali, "getEntriesByType('navigation')")
+        && str_contains($jsSegnali, 'sogliaCaricamento')
+);
+verifica(
+    'Segnali JS: instabilità del layout rilevata',
+    str_contains($jsSegnali, 'PerformanceObserver')
+        && str_contains($jsSegnali, 'layout-shift')
+        && str_contains($jsSegnali, 'hadRecentInput')
+);
+verifica(
+    'Segnali JS: salva i segnali e mostra la conferma',
+    str_contains($jsSegnali, 'api/segnale.php')
+        && str_contains($jsSegnali, 'Salvataggio in corso')
+        && str_contains($jsSegnali, 'Salvato nel report.')
+        && str_contains($jsSegnali, 'Non salvato')
+);
+verifica(
+    'Segnali JS: evita segnali duplicati',
+    str_contains($jsSegnali, 'new Set()') && str_contains($jsSegnali, 'emessi.has')
+);
+
 $cssBase = (string) file_get_contents(percorso($radice, 'pagine-prova/base.css'));
 foreach (['--font-size', '--button-size', '--colore-testo', '--colore-sfondo', '--colore-elemento'] as $variabile) {
     verifica('CSS pagina di prova: variabile ' . $variabile, str_contains($cssBase, $variabile));
@@ -543,6 +698,25 @@ verifica('CSS analizzatore: tocco senza doppio zoom', str_contains($cssStile, 't
 verifica('CSS analizzatore: comandi su due colonne a 360 px', str_contains($cssStile, 'grid-template-columns: repeat(2, minmax(0, 1fr))'));
 verifica('CSS analizzatore: Cancella separato dagli altri comandi', str_contains($cssStile, '.comando-oggetto[data-comando="incolla"]') && str_contains($cssStile, '.comando-pericoloso'));
 verifica('CSS analizzatore: messaggi dei comandi leggibili', str_contains($cssStile, '.stato-comandi') && str_contains($cssStile, '.comandi-risultato'));
+verifica(
+    'CSS analizzatore: pannello dei segnali',
+    str_contains($cssStile, '.segnali')
+        && str_contains($cssStile, '.elenco-segnali')
+        && str_contains($cssStile, '.segnale-esito')
+        && str_contains($cssStile, '.segnale-vuoto')
+        && str_contains($cssStile, '.stato-segnali')
+);
+verifica(
+    'CSS analizzatore: segnali leggibili a 360 px',
+    str_contains($cssStile, '.segnali {')
+        && str_contains($cssStile, '.segnale-valore')
+        && str_contains($cssStile, 'overflow-wrap: anywhere')
+);
+verifica(
+    'CSS pagina di prova: spazio per il layout instabile',
+    str_contains($cssBase, '.spazio-instabile')
+        && str_contains($cssBase, '.spazio-instabile.attivo')
+);
 
 try {
     $pdoTest = prepara_database_test($radice);
@@ -557,6 +731,11 @@ try {
     $colonneAzioni = colonne_tabella($pdoTest, 'azioni');
     foreach (['id', 'sessione_id', 'tipo', 'elemento', 'valore_prima', 'valore_dopo', 'ora'] as $colonna) {
         verifica('Tabella azioni: colonna ' . $colonna, in_array($colonna, $colonneAzioni, true));
+    }
+
+    $colonneSegnali = colonne_tabella($pdoTest, 'segnali');
+    foreach (['id', 'sessione_id', 'tipo', 'elemento', 'valore', 'dettaglio', 'ora'] as $colonna) {
+        verifica('Tabella segnali: colonna ' . $colonna, in_array($colonna, $colonneSegnali, true));
     }
 
     $urlProva = 'http://localhost/analisi-siti-web/pagine-prova/base.html';
@@ -689,6 +868,62 @@ try {
         $incollaRifiutato = true;
     }
     verifica('Incolla verso una zona non valida rifiutato dal salvataggio', $incollaRifiutato);
+
+    $casiSegnali = [
+        ['permanenza', 'Pulsante di prova', '2,7 secondi', 'Permanenza di 2,7 secondi su Pulsante di prova.'],
+        ['ritorni', 'Zona alta', '3 visite', 'Ritorni ripetuti in Zona alta: 3 visite.'],
+        ['caricamento_lento', 'Pagina', '2,2 secondi', 'La pagina ha impiegato 2,2 secondi a caricarsi.'],
+        ['layout_instabile', 'Contenuto della pagina', '180 px', 'Spostamento del layout rilevato: 180 px.'],
+    ];
+
+    foreach ($casiSegnali as [$tipoSegnale, $elementoSegnale, $valoreSegnale, $dettaglioSegnale]) {
+        $idSegnale = salva_segnale(
+            $pdoTest,
+            $idSessione,
+            $tipoSegnale,
+            $elementoSegnale,
+            $valoreSegnale,
+            $dettaglioSegnale
+        );
+        $stmtSegnale = $pdoTest->prepare(
+            'SELECT sessione_id, tipo, elemento, valore, dettaglio, ora
+             FROM segnali WHERE id = :id'
+        );
+        $stmtSegnale->execute([':id' => $idSegnale]);
+        $segnale = $stmtSegnale->fetch() ?: [];
+
+        verifica('Segnale ' . $tipoSegnale . ' salvato e riletto', $segnale !== []);
+        verifica('Segnale ' . $tipoSegnale . ': sessione collegata', (int) ($segnale['sessione_id'] ?? 0) === $idSessione);
+        verifica('Segnale ' . $tipoSegnale . ': tipo salvato', ($segnale['tipo'] ?? null) === $tipoSegnale);
+        verifica('Segnale ' . $tipoSegnale . ': elemento o zona salvato', ($segnale['elemento'] ?? null) === $elementoSegnale);
+        verifica('Segnale ' . $tipoSegnale . ': valore salvato', ($segnale['valore'] ?? null) === $valoreSegnale);
+        verifica('Segnale ' . $tipoSegnale . ': dettaglio salvato', ($segnale['dettaglio'] ?? null) === $dettaglioSegnale);
+        verifica('Segnale ' . $tipoSegnale . ': ora presente', !empty($segnale['ora']));
+    }
+
+    $segnaleTipoRifiutato = false;
+    try {
+        salva_segnale($pdoTest, $idSessione, 'click', 'Pulsante', '1 secondo');
+    } catch (InvalidArgumentException $e) {
+        $segnaleTipoRifiutato = true;
+    }
+    verifica('Segnale con tipo non previsto rifiutato dal salvataggio', $segnaleTipoRifiutato);
+
+    $segnaleValoreRifiutato = false;
+    try {
+        salva_segnale($pdoTest, $idSessione, 'caricamento_lento', 'Pagina', '');
+    } catch (InvalidArgumentException $e) {
+        $segnaleValoreRifiutato = true;
+    }
+    verifica('Segnale senza valore rifiutato dal salvataggio', $segnaleValoreRifiutato);
+
+    $segnaleElementoRifiutato = false;
+    try {
+        salva_segnale($pdoTest, $idSessione, 'permanenza', null, '2,7 secondi');
+    } catch (InvalidArgumentException $e) {
+        $segnaleElementoRifiutato = true;
+    }
+    verifica('Segnale di permanenza senza elemento rifiutato dal salvataggio', $segnaleElementoRifiutato);
 } catch (Throwable $e) {
     verifica('Database di test disponibile', false);
     echo '  Dettaglio: ' . $e->getMessage() . "\n";
@@ -846,6 +1081,59 @@ foreach ($casiApiSpostamento as [$descrizione, $post, $fraseAttesa]) {
     verifica(
         'API spostamento: nessun avviso PHP per ' . $descrizione,
         trim($rispostaApiSpostamento['errore']) === ''
+    );
+}
+
+$rispostaApiSegnale = esegui_api_cli(
+    $radice,
+    'api/segnale.php',
+    ['sessione_id' => '0', 'tipo' => '', 'valore' => '']
+);
+$jsonSegnale = json_decode($rispostaApiSegnale['uscita'], true);
+verifica('API segnale: risposta JSON', is_array($jsonSegnale));
+verifica(
+    'API segnale: errore chiaro per sessione non valida',
+    is_array($jsonSegnale)
+        && ($jsonSegnale['ok'] ?? null) === false
+        && str_contains((string) ($jsonSegnale['errore'] ?? ''), 'sessione')
+);
+verifica('API segnale: nessun avviso PHP per sessione non valida', trim($rispostaApiSegnale['errore']) === '');
+
+$casiApiSegnale = [
+    [
+        'tipo non previsto',
+        ['sessione_id' => '1', 'tipo' => 'click', 'elemento' => 'Pulsante', 'valore' => '1 secondo'],
+        'non è previsto',
+    ],
+    [
+        'valore mancante',
+        ['sessione_id' => '1', 'tipo' => 'caricamento_lento', 'elemento' => 'Pagina', 'valore' => ''],
+        'valore',
+    ],
+    [
+        'elemento mancante per la permanenza',
+        ['sessione_id' => '1', 'tipo' => 'permanenza', 'elemento' => '', 'valore' => '2,7 secondi'],
+        'elemento o una zona',
+    ],
+    [
+        'elemento troppo lungo',
+        ['sessione_id' => '1', 'tipo' => 'permanenza', 'elemento' => str_repeat('a', 256), 'valore' => '2,7 secondi'],
+        '255',
+    ],
+];
+
+foreach ($casiApiSegnale as [$descrizione, $post, $fraseAttesa]) {
+    $rispostaApiSegnaleCaso = esegui_api_cli($radice, 'api/segnale.php', $post);
+    $jsonSegnaleCaso = json_decode($rispostaApiSegnaleCaso['uscita'], true);
+    verifica(
+        'API segnale: ' . $descrizione . ' rifiutato',
+        is_array($jsonSegnaleCaso)
+            && ($jsonSegnaleCaso['ok'] ?? null) === false
+            && str_contains((string) ($jsonSegnaleCaso['errore'] ?? ''), $fraseAttesa)
+    );
+    verifica(
+        'API segnale: nessun avviso PHP per ' . $descrizione,
+        trim($rispostaApiSegnaleCaso['errore']) === ''
     );
 }
 
