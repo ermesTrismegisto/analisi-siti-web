@@ -73,18 +73,40 @@ function h(string $valore): string
                 <div class="anteprima-editor">
                     <iframe
                         id="anteprima-pagina"
-                        title="Pagina da analizzare"
+                        title="Pagina da analizzare e selezionare"
                         src="<?= $urlIframe ?>"
+                        aria-describedby="istruzioni-selezione"
                         loading="lazy"
                     ></iframe>
                 </div>
 
                 <aside class="pannello-comandi" aria-labelledby="titolo-comandi">
-                    <h2 id="titolo-comandi">Comandi</h2>
-                    <p>
-                        La base dell'editor è pronta. Nel passo 2 verranno aggiunti
-                        selezione degli elementi e comandi visuali.
+                    <h2 id="titolo-comandi">Selezione</h2>
+                    <p id="istruzioni-selezione" class="nota">
+                        Clicca o tocca un elemento dell'anteprima per selezionarlo.
+                        I comandi per modificarlo arriveranno nel passo 3.
                     </p>
+
+                    <div id="avviso-origine" class="avviso avviso-errore" role="alert" hidden>
+                        Non riesco a leggere la pagina dentro l'anteprima. Apri l'app
+                        con lo stesso indirizzo della pagina: <strong>localhost</strong>
+                        oppure <strong>127.0.0.1</strong>.
+                    </div>
+
+                    <div id="stato-selezione" aria-live="polite">
+                        <div id="selezione-vuota" class="selezione-vuota">
+                            <p>Nessun elemento selezionato.</p>
+                        </div>
+
+                        <div id="selezione-dettaglio" class="selezione-dettaglio" hidden>
+                            <p class="etichetta-tipo" id="selezione-tipo">Elemento</p>
+                            <p class="testo-selezionato" id="selezione-testo"></p>
+                            <button type="button" id="deseleziona" class="pulsante pulsante-secondario pulsante-piccolo">
+                                Deseleziona
+                            </button>
+                        </div>
+                    </div>
+
                     <p class="nota">Sessione <strong>#<?= (int) $sessione['id'] ?></strong></p>
                 </aside>
             </section>
@@ -92,5 +114,6 @@ function h(string $valore): string
     </main>
 
     <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/editor.js"></script>
 </body>
 </html>

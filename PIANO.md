@@ -8,7 +8,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 |---|---|---|
 | 0 | Base v2: struttura, librerie locali, schema DB, avvio sessione con pseudonimo/URL locale | fatto |
 | 1 | API JSON per sessioni ed eventi; salvataggio metriche base | fatto |
-| 2 | Editor visuale: anteprima pagina locale e selezione blocchi | da fare |
+| 2 | Editor visuale: anteprima pagina locale e selezione blocchi | fatto |
 | 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | da fare |
 | 4 | Drag and drop e ridimensionamento con alternativa accessibile | da fare |
 | 5 | Misurazione 6 parametri e cruscotto con grafici | da fare |
@@ -103,7 +103,15 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** anteprima e pannello comandi utilizzabili.
 **Commit:** `passo 2: editor visuale con anteprima locale`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 162 verifiche, 0 fallite, inclusi test HTTP reali su server PHP temporaneo.
+- Editor locale: anteprima, pannello di selezione e modulo `js/editor.js` presenti; nessun warning PHP.
+- Sessione con URL esterno: messaggio "non è una pagina locale", nessuna anteprima; sessione inesistente: 404.
+- Browser headless Edge, sessione `AgenteAI`: selezione di titolo, immagine e bottone con evidenziazione e pannello aggiornato; deselezione con pulsante ed Esc; hover visibile.
+- Browser headless Edge, 360 px: selezione funzionante, pannello sotto l'anteprima, nessuno scroll orizzontale, pulsante di deselezione alto 44 px.
+- Pagina con host diverso (`localhost` vs `127.0.0.1`): avviso di origine visibile e dettaglio selezione nascosto.
+
+**Stato:** fatto
 
 ## Passo 3 — Modifiche visuali
 

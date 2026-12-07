@@ -260,6 +260,7 @@ $fileRichiesti = [
     'api/sessione.php',
     'api/evento.php',
     'js/api.js',
+    'js/editor.js',
     'sql/schema.sql',
     'css/stile.css',
     'css/bootstrap.min.css',
@@ -288,15 +289,22 @@ $appJs = (string) file_get_contents(percorso($radice, 'js/app.js'));
 $apiSessione = (string) file_get_contents(percorso($radice, 'api/sessione.php'));
 $apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
 $jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
+$jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
 
 verifica('Home: modulo di avvio sessione', str_contains($index, '<form') && str_contains($index, 'name="pseudonimo"') && str_contains($index, 'name="url"'));
 verifica('Home: esempi inclusi AgenteAI', str_contains($index, 'AgenteAI'));
 verifica('Home: nessuna risorsa remota', !str_contains($index, 'cdn.') && !str_contains($index, 'https://cdn'));
 verifica('Editor: contenitore editor', str_contains($editor, 'id="editor"') && str_contains($editor, 'data-sessione'));
 verifica('Editor: anteprima locale', str_contains($editor, 'id="anteprima-pagina"') && str_contains($editor, 'url_per_iframe'));
+verifica('Editor: pannello di selezione', str_contains($editor, 'id="selezione-dettaglio"') && str_contains($editor, 'id="deseleziona"') && str_contains($editor, 'id="stato-selezione"'));
+verifica('Editor: carica js/editor.js', str_contains($editor, 'js/editor.js'));
 verifica('CSS: variabili e layout moderno', str_contains($css, ':root') && str_contains($css, 'display: grid') && str_contains($css, '--target-minimo: 44px'));
 verifica('CSS: adattamento mobile', str_contains($css, '@media (max-width: 420px)') && str_contains($css, '@media (max-width: 800px)'));
+verifica('CSS: evidenzia selezione e hover', str_contains($css, '[hidden]') && str_contains($css, '.selezione-dettaglio') && str_contains($css, '.pulsante-piccolo'));
 verifica('JS: modulo ES', str_contains($appJs, 'export function') && str_contains($appJs, 'DOMContentLoaded'));
+verifica('JS editor: selezione nell iframe', str_contains($jsEditor, 'contentDocument') && str_contains($jsEditor, 'data-editor-selezionato') && str_contains($jsEditor, "addEventListener('click'"));
+verifica('JS editor: hover e deselezione', str_contains($jsEditor, 'editor-v2-hover') && str_contains($jsEditor, 'function deseleziona'));
+verifica('JS editor: stile iniettato nell anteprima', str_contains($jsEditor, 'outline: 3px solid #f59e0b'));
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
 verifica('JS API: funzioni export e fetch', str_contains($jsApi, 'export async function creaSessione') && str_contains($jsApi, 'export async function salvaEvento') && str_contains($jsApi, 'fetch('));
@@ -539,6 +547,25 @@ try {
         $risposta = richiesta_api($portaApi, 'GET', '/api/evento.php');
         verifica('API evento: metodo GET rifiutato', $risposta['stato'] === 405);
         verifica('API evento: header Allow POST', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: POST'));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
+        verifica('Editor locale: status 200', $risposta['stato'] === 200);
+        verifica('Editor locale: anteprima presente', str_contains($risposta['corpo'], 'id="anteprima-pagina"'));
+        verifica('Editor locale: pannello selezione presente', str_contains($risposta['corpo'], 'id="selezione-dettaglio"') && str_contains($risposta['corpo'], 'id="deseleziona"'));
+        verifica('Editor locale: modulo selezione caricato', str_contains($risposta['corpo'], 'js/editor.js'));
+        verifica('Editor locale: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $idEsterno = crea_sessione($pdoTest, 'Esterno', 'https://example.com');
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idEsterno);
+        verifica('Editor URL esterno: status 200 con errore', $risposta['stato'] === 200);
+        verifica('Editor URL esterno: messaggio locale', str_contains($risposta['corpo'], 'non è una pagina locale'));
+        verifica('Editor URL esterno: nessuna anteprima', !str_contains($risposta['corpo'], 'id="anteprima-pagina"'));
+        verifica('Editor URL esterno: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=999999');
+        verifica('Editor sessione inesistente: status 404', $risposta['stato'] === 404);
+        verifica('Editor sessione inesistente: messaggio', str_contains($risposta['corpo'], 'Sessione non trovata'));
+        verifica('Editor sessione inesistente: nessun errore PHP', risposta_senza_errori_php($risposta));
     } finally {
         if ($serverApi !== null) {
             ferma_server_test($serverApi);
