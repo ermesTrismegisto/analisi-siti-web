@@ -1,4 +1,4 @@
-﻿# AGENTS.md
+# AGENTS.md
 
 Regole di lavoro per il progetto "Analizzatore di usabilità web per la scuola".
 

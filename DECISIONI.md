@@ -1,4 +1,4 @@
-﻿# DECISIONI.md — Registro delle decisioni di progetto
+# DECISIONI.md — Registro delle decisioni di progetto
 
 Decisioni prese dal gruppo, con data, motivo e alternative scartate. Le decisioni si aggiornano solo dopo una discussione del gruppo.
 

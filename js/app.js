@@ -1,26 +1,9 @@
-'use strict';
-
-document.addEventListener('DOMContentLoaded', () => {
-    const anteprima = document.querySelector('#pagina-analizzata');
-    const stato = document.querySelector('.stato-anteprima');
-    if (anteprima && stato) {
-        anteprima.addEventListener('load', () => {
-            stato.textContent = 'Pagina pronta.';
-        });
+// Punto di ingresso JavaScript v2. I moduli dell'editor verranno aggiunti nei prossimi passi.
+export function avviaApp() {
+    const editor = document.querySelector('#editor');
+    if (editor) {
+        editor.dataset.appPronta = 'true';
     }
+}
 
-    const modulo = document.querySelector('.modulo');
-    if (!modulo) {
-        return;
-    }
-
-    modulo.addEventListener('submit', () => {
-        const pulsante = modulo.querySelector('button[type="submit"]');
-        modulo.dataset.inviato = 'true';
-        modulo.setAttribute('aria-busy', 'true');
-
-        if (pulsante) {
-            pulsante.textContent = 'Salvataggio in corso…';
-        }
-    });
-});
+document.addEventListener('DOMContentLoaded', avviaApp);

@@ -1,4 +1,4 @@
-﻿# PIANO.md — V2 "Analizzatore di usabilità web per la scuola"
+# PIANO.md — V2 "Analizzatore di usabilità web per la scuola"
 
 Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati nel codice) con un editor visuale ispirato a Google Sites, metriche di usabilità realistiche ed export per analisi. Si lavora su un solo passo per volta.
 
@@ -6,7 +6,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 
 | Passo | Obiettivo | Stato |
 |---|---|---|
-| 0 | Base v2: struttura, librerie locali, schema DB, avvio sessione con pseudonimo/URL locale | da fare |
+| 0 | Base v2: struttura, librerie locali, schema DB, avvio sessione con pseudonimo/URL locale | fatto |
 | 1 | API JSON per sessioni ed eventi; salvataggio metriche base | da fare |
 | 2 | Editor visuale: anteprima pagina locale e selezione blocchi | da fare |
 | 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | da fare |
@@ -40,7 +40,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 
 **Obiettivo:** preparare la nuova struttura con librerie locali, DB e avvio sessione.
 
-**File coinvolti:** `index.php`, `editor.php`, `inc/config.php`, `inc/db.php`, `inc/validazione.php`, `sql/schema.sql`, `css/stile.css`, `js/app.js`, `vendor/*`, `tests/run.php`.
+**File coinvolti:** `index.php`, `editor.php`, `inc/config.php`, `inc/db.php`, `inc/validazione.php`, `inc/sessioni.php`, `inc/eventi.php`, `sql/schema.sql`, `css/stile.css`, `js/app.js`, `vendor/*`, `tests/run.php`.
 
 **Test automatico:**
 - Esistono file/cartelle v2 richieste.
@@ -53,7 +53,13 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** form leggibile, pulsanti raggiungibili.
 **Commit:** `passo 0: base v2 con sessione locale`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 97 verifiche, 0 fallite.
+- Browser headless a 360 px: home ed editor senza scorrimento orizzontale (`scrollWidth` 360), campi e pulsanti alti 45 px, editor disposto su una colonna.
+- Avvio sessione reale via HTTP con `CoppiaA` e `AgenteAI`; URL esterno rifiutato con messaggio in italiano.
+- Test manuale in aula e demo Ego Lite con cursore visibile ancora da fare.
+
+**Stato:** fatto
 
 ## Passo 1 — API JSON ed eventi
 

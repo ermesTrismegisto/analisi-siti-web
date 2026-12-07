@@ -38,6 +38,11 @@ function e_url_locale(string $url): bool
     return in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
 }
 
+function valida_url_locale(string $url): bool
+{
+    return e_url_locale($url);
+}
+
 function url_per_iframe(string $url): string
 {
     if (!e_url_locale($url)) {
