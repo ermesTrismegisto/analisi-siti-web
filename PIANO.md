@@ -7,7 +7,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | Passo | Obiettivo | Stato |
 |---|---|---|
 | 0 | Base v2: struttura, librerie locali, schema DB, avvio sessione con pseudonimo/URL locale | fatto |
-| 1 | API JSON per sessioni ed eventi; salvataggio metriche base | da fare |
+| 1 | API JSON per sessioni ed eventi; salvataggio metriche base | fatto |
 | 2 | Editor visuale: anteprima pagina locale e selezione blocchi | da fare |
 | 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | da fare |
 | 4 | Drag and drop e ridimensionamento con alternativa accessibile | da fare |
@@ -65,7 +65,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 
 **Obiettivo:** salvare sessioni ed eventi tramite API JSON.
 
-**File coinvolti:** `api/sessione.php`, `api/evento.php`, `inc/sessioni.php`, `inc/eventi.php`, `js/api.js`, `tests/run.php`.
+**File coinvolti:** `api/sessione.php`, `api/evento.php`, `inc/api.php`, `inc/sessioni.php`, `inc/eventi.php`, `js/api.js`, `tests/run.php`.
 
 **Test automatico:**
 - POST sessione valida crea sessione e risponde JSON.
@@ -77,7 +77,15 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** messaggi visibili senza scroll orizzontale.
 **Commit:** `passo 1: api json per sessioni ed eventi`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 143 verifiche, 0 fallite, inclusi test HTTP reali su server PHP temporaneo.
+- `POST /api/sessione.php`: 201 con sessione salvata; URL esterno e pseudonimo con email rifiutati con 422.
+- `POST /api/evento.php`: 201 con tipo, target, valore, esito e ora salvati; sessione inesistente 404, input non valido 422.
+- Metodi diversi da POST: 405 con header `Allow: POST`; JSON non valido: 422 senza warning PHP.
+- `js/api.js` verificato in browser headless: crea sessione e salva un evento con `fetch()`.
+- I messaggi di errore visibili nell'interfaccia e la verifica mobile saranno integrati nell'editor del passo 2.
+
+**Stato:** fatto
 
 ## Passo 2 — Editor visuale
 

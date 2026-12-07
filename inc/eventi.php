@@ -38,6 +38,15 @@ function salva_evento(
         throw new InvalidArgumentException('Il tipo di evento non è previsto.');
     }
 
+    $target = trim($target);
+    if ($target === '' || mb_strlen($target) > 255) {
+        throw new InvalidArgumentException('Il target dell\'evento è obbligatorio e non può superare 255 caratteri.');
+    }
+
+    if ($valore !== null && mb_strlen($valore) > 5000) {
+        throw new InvalidArgumentException('Il valore dell\'evento non può superare 5000 caratteri.');
+    }
+
     if (!in_array($esito, esiti_evento_validi(), true)) {
         throw new InvalidArgumentException('L\'esito dell\'evento non è previsto.');
     }
@@ -49,12 +58,25 @@ function salva_evento(
     $stmt->execute([
         ':sessione_id' => $sessioneId,
         ':tipo' => $tipo,
-        ':target' => trim($target),
+        ':target' => $target,
         ':valore' => $valore,
         ':esito' => $esito,
     ]);
 
     return (int) $pdo->lastInsertId();
+}
+
+function trova_evento(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT id, sessione_id, tipo, target, valore, esito, ora
+         FROM eventi
+         WHERE id = :id'
+    );
+    $stmt->execute([':id' => $id]);
+    $evento = $stmt->fetch();
+
+    return $evento === false ? null : $evento;
 }
 
 function elenca_eventi_sessione(PDO $pdo, int $sessioneId): array

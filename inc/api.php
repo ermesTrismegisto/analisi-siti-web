@@ -1,6 +1,14 @@
 <?php
 declare(strict_types=1);
 
+function richiedi_post(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header('Allow: POST');
+        risposta_json(405, errore_json('Metodo non consentito. Usa POST.'));
+    }
+}
+
 function leggi_input(): array
 {
     $tipo = $_SERVER['CONTENT_TYPE'] ?? '';

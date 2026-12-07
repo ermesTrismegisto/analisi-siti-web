@@ -3,17 +3,21 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../inc/api.php';
 require_once __DIR__ . '/../inc/validazione.php';
-require_once __DIR__ . '/../inc/azioni.php';
+require_once __DIR__ . '/../inc/sessioni.php';
 require_once __DIR__ . '/../inc/db.php';
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    header('Allow: POST');
-    risposta_json(405, errore_json('Metodo non consentito. Usa POST.'));
-}
+richiedi_post();
 
 $dati = leggi_input();
-$pseudonimo = trim((string) ($dati['pseudonimo'] ?? ''));
-$url = trim((string) ($dati['url'] ?? ''));
+$pseudonimoGrezzo = $dati['pseudonimo'] ?? null;
+$urlGrezzo = $dati['url'] ?? null;
+
+if (!is_scalar($pseudonimoGrezzo) || !is_scalar($urlGrezzo)) {
+    risposta_json(422, errore_json('Inserisci uno pseudonimo e un URL locale come testo.'));
+}
+
+$pseudonimo = trim((string) $pseudonimoGrezzo);
+$url = trim((string) $urlGrezzo);
 
 if (!valida_pseudonimo($pseudonimo)) {
     risposta_json(
@@ -22,20 +26,23 @@ if (!valida_pseudonimo($pseudonimo)) {
     );
 }
 
-if (!valida_url($url)) {
-    risposta_json(422, errore_json('L\'URL deve iniziare con http:// o https://.'));
+if (!valida_url_locale($url)) {
+    risposta_json(422, errore_json('Usa un indirizzo locale: http://localhost/... oppure http://127.0.0.1/....'));
 }
 
 try {
     $pdo = connessione_db();
     $idSessione = crea_sessione($pdo, $pseudonimo, $url);
+    $sessione = trova_sessione($pdo, $idSessione);
+
     risposta_json(201, [
         'ok' => true,
         'sessione_id' => $idSessione,
         'pseudonimo' => $pseudonimo,
         'url' => $url,
+        'creato_il' => $sessione['creato_il'] ?? null,
     ]);
 } catch (PDOException $e) {
-    error_log('Errore creazione sessione: ' . $e->getMessage());
+    error_log('Errore API creazione sessione: ' . $e->getMessage());
     risposta_json(500, errore_json('Non è stato possibile salvare la sessione. Riprova.'));
 }

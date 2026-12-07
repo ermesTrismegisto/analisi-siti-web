@@ -107,14 +107,159 @@ function colonne_tabella(PDO $pdo, string $tabella): array
     return $colonne;
 }
 
+function trova_porta_libera(): int
+{
+    $socket = stream_socket_server('tcp://127.0.0.1:0', $codice, $messaggio);
+    if ($socket === false) {
+        throw new RuntimeException('Non trovo una porta libera per il server di test.');
+    }
+
+    $nome = (string) stream_socket_get_name($socket, false);
+    fclose($socket);
+
+    return (int) substr($nome, (int) strrpos($nome, ':') + 1);
+}
+
+function avvia_server_test(string $radice, string $nomeDb): array
+{
+    $porta = trova_porta_libera();
+    $log = tempnam(sys_get_temp_dir(), 'api-test-');
+    if ($log === false) {
+        throw new RuntimeException('Non riesco a creare il log del server di test.');
+    }
+
+    $descrittori = [
+        0 => ['pipe', 'r'],
+        1 => ['file', $log, 'a'],
+        2 => ['file', $log, 'a'],
+    ];
+    $ambiente = getenv();
+    if (!is_array($ambiente)) {
+        $ambiente = [];
+    }
+    $ambiente['ANALISI_DB_NAME'] = $nomeDb;
+    $ambiente['ANALISI_DB_NAME_TEST'] = $nomeDb;
+
+    $processo = proc_open(
+        [PHP_BINARY, '-S', '127.0.0.1:' . $porta, '-t', $radice],
+        $descrittori,
+        $pipes,
+        $radice,
+        $ambiente
+    );
+
+    if (!is_resource($processo)) {
+        throw new RuntimeException('Non riesco ad avviare il server PHP di test.');
+    }
+
+    if (isset($pipes[0]) && is_resource($pipes[0])) {
+        fclose($pipes[0]);
+    }
+
+    $pronto = false;
+    for ($tentativo = 0; $tentativo < 60; $tentativo++) {
+        $connessione = @fsockopen('127.0.0.1', $porta, $codice, $messaggio, 0.2);
+        if (is_resource($connessione)) {
+            fclose($connessione);
+            $pronto = true;
+            break;
+        }
+        usleep(100000);
+    }
+
+    if (!$pronto) {
+        proc_terminate($processo);
+        proc_close($processo);
+        $contenutoLog = (string) @file_get_contents($log);
+        @unlink($log);
+        throw new RuntimeException('Server API di test non avviato. ' . $contenutoLog);
+    }
+
+    return ['processo' => $processo, 'porta' => $porta, 'log' => $log];
+}
+
+function ferma_server_test(array $server): void
+{
+    if (isset($server['processo']) && is_resource($server['processo'])) {
+        proc_terminate($server['processo']);
+        proc_close($server['processo']);
+    }
+
+    if (!empty($server['log']) && is_file((string) $server['log'])) {
+        @unlink((string) $server['log']);
+    }
+}
+
+function richiesta_api(
+    int $porta,
+    string $metodo,
+    string $percorso,
+    $dati = null,
+    ?string $corpoGrezzo = null
+): array {
+    $url = 'http://127.0.0.1:' . $porta . $percorso;
+    $intestazioni = "Content-Type: application/json\r\nAccept: application/json\r\n";
+    $contenuto = $corpoGrezzo;
+
+    if ($dati !== null) {
+        $contenuto = json_encode($dati, JSON_UNESCAPED_UNICODE);
+    }
+
+    $opzioni = [
+        'http' => [
+            'method' => $metodo,
+            'header' => $intestazioni,
+            'ignore_errors' => true,
+            'timeout' => 10,
+        ],
+    ];
+
+    if ($contenuto !== null) {
+        $opzioni['http']['content'] = $contenuto;
+    }
+
+    $corpo = @file_get_contents($url, false, stream_context_create($opzioni));
+    $righe = $http_response_header ?? [];
+    $stato = 0;
+    foreach ($righe as $riga) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $riga, $corrispondenza) === 1) {
+            $stato = (int) $corrispondenza[1];
+        }
+    }
+
+    $testo = $corpo === false ? '' : $corpo;
+    $json = json_decode($testo, true);
+
+    return [
+        'stato' => $stato,
+        'corpo' => $testo,
+        'json' => is_array($json) ? $json : null,
+        'intestazioni' => $righe,
+    ];
+}
+
+function risposta_senza_errori_php(array $risposta): bool
+{
+    $corpo = (string) ($risposta['corpo'] ?? '');
+
+    return !str_contains($corpo, 'Warning')
+        && !str_contains($corpo, 'Notice')
+        && !str_contains($corpo, 'Fatal error')
+        && !str_contains($corpo, 'Parse error');
+}
+
 $fileRichiesti = [
     'index.php',
     'editor.php',
+    'inc/api.php',
     'inc/config.php',
     'inc/db.php',
     'inc/validazione.php',
     'inc/sessioni.php',
     'inc/eventi.php',
+    'api/sessione.php',
+    'api/evento.php',
+    'js/api.js',
     'sql/schema.sql',
     'css/stile.css',
     'css/bootstrap.min.css',
@@ -140,6 +285,9 @@ $index = (string) file_get_contents(percorso($radice, 'index.php'));
 $editor = (string) file_get_contents(percorso($radice, 'editor.php'));
 $css = (string) file_get_contents(percorso($radice, 'css/stile.css'));
 $appJs = (string) file_get_contents(percorso($radice, 'js/app.js'));
+$apiSessione = (string) file_get_contents(percorso($radice, 'api/sessione.php'));
+$apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
+$jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
 
 verifica('Home: modulo di avvio sessione', str_contains($index, '<form') && str_contains($index, 'name="pseudonimo"') && str_contains($index, 'name="url"'));
 verifica('Home: esempi inclusi AgenteAI', str_contains($index, 'AgenteAI'));
@@ -149,6 +297,9 @@ verifica('Editor: anteprima locale', str_contains($editor, 'id="anteprima-pagina
 verifica('CSS: variabili e layout moderno', str_contains($css, ':root') && str_contains($css, 'display: grid') && str_contains($css, '--target-minimo: 44px'));
 verifica('CSS: adattamento mobile', str_contains($css, '@media (max-width: 420px)') && str_contains($css, '@media (max-width: 800px)'));
 verifica('JS: modulo ES', str_contains($appJs, 'export function') && str_contains($appJs, 'DOMContentLoaded'));
+verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
+verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
+verifica('JS API: funzioni export e fetch', str_contains($jsApi, 'export async function creaSessione') && str_contains($jsApi, 'export async function salvaEvento') && str_contains($jsApi, 'fetch('));
 
 $librerie = [
     'css/bootstrap.min.css',
@@ -171,6 +322,7 @@ verifica('Esiste crea_sessione', function_exists('crea_sessione'));
 verifica('Esiste trova_sessione', function_exists('trova_sessione'));
 verifica('Esiste elenca_sessioni', function_exists('elenca_sessioni'));
 verifica('Esiste salva_evento', function_exists('salva_evento'));
+verifica('Esiste trova_evento', function_exists('trova_evento'));
 verifica('Esiste elenca_eventi_sessione', function_exists('elenca_eventi_sessione'));
 
 $casiPseudonimo = [
@@ -269,6 +421,129 @@ try {
         $esitoRifiutato = true;
     }
     verifica('Esito evento non valido rifiutato', $esitoRifiutato);
+
+    $targetVuotoRifiutato = false;
+    try {
+        salva_evento($pdoTest, $idSessione, 'click', '   ');
+    } catch (InvalidArgumentException $e) {
+        $targetVuotoRifiutato = true;
+    }
+    verifica('Target evento vuoto rifiutato', $targetVuotoRifiutato);
+
+    $configTest = require percorso($radice, 'inc/config.php');
+    $nomeDbTest = (string) ($configTest['test_name'] ?? 'analisi_siti_web_test');
+    $serverApi = null;
+
+    try {
+        $serverApi = avvia_server_test($radice, $nomeDbTest);
+        $portaApi = (int) $serverApi['porta'];
+        verifica('Server API di test avviato', $portaApi > 0);
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/sessione.php', [
+            'pseudonimo' => 'CoppiaA',
+            'url' => $urlLocale,
+        ]);
+        $jsonSessione = $risposta['json'];
+        verifica('API sessione valida: status 201', $risposta['stato'] === 201);
+        verifica('API sessione valida: risposta JSON', is_array($jsonSessione) && ($jsonSessione['ok'] ?? false) === true);
+        verifica('API sessione valida: content-type JSON', str_contains(strtolower(implode("\n", $risposta['intestazioni'])), 'application/json'));
+        $idApi = (int) ($jsonSessione['sessione_id'] ?? 0);
+        verifica('API sessione valida: id restituito', $idApi > 0);
+        $sessioneApi = trova_sessione($pdoTest, $idApi);
+        verifica('API sessione valida: salvata nel database', is_array($sessioneApi) && $sessioneApi['pseudonimo'] === 'CoppiaA');
+        verifica('API sessione valida: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/sessione.php', [
+            'pseudonimo' => 'CoppiaA',
+            'url' => 'https://example.com',
+        ]);
+        verifica('API sessione esterna: status 422', $risposta['stato'] === 422);
+        verifica('API sessione esterna: errore locale', str_contains(strtolower($risposta['corpo']), 'locale'));
+        verifica('API sessione esterna: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/sessione.php', [
+            'pseudonimo' => 'mario.rossi@example.com',
+            'url' => $urlLocale,
+        ]);
+        verifica('API sessione con email: status 422', $risposta['stato'] === 422);
+        verifica('API sessione con email: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/sessione.php');
+        verifica('API sessione: metodo GET rifiutato', $risposta['stato'] === 405);
+        verifica('API sessione: header Allow POST', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: POST'));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'click',
+            'target' => 'Pulsante principale',
+            'valore' => '1',
+            'esito' => 'ok',
+        ]);
+        $jsonEvento = $risposta['json'];
+        verifica('API evento valido: status 201', $risposta['stato'] === 201);
+        verifica('API evento valido: risposta JSON', is_array($jsonEvento) && ($jsonEvento['ok'] ?? false) === true);
+        $idEventoApi = (int) ($jsonEvento['evento_id'] ?? 0);
+        verifica('API evento valido: id restituito', $idEventoApi > 0);
+        verifica('API evento valido: tipo salvato', ($jsonEvento['tipo'] ?? '') === 'click');
+        verifica('API evento valido: target salvato', ($jsonEvento['target'] ?? '') === 'Pulsante principale');
+        verifica('API evento valido: valore salvato', ($jsonEvento['valore'] ?? '') === '1');
+        verifica('API evento valido: esito salvato', ($jsonEvento['esito'] ?? '') === 'ok');
+        verifica('API evento valido: tempo salvato', is_string($jsonEvento['ora'] ?? null) && $jsonEvento['ora'] !== '');
+        $eventoApi = trova_evento($pdoTest, $idEventoApi);
+        verifica('API evento valido: salvato nel database', is_array($eventoApi) && (int) $eventoApi['sessione_id'] === $idApi);
+        verifica('API evento valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => 999999,
+            'tipo' => 'click',
+            'target' => 'Pulsante',
+        ]);
+        verifica('API evento con sessione inesistente: status 404', $risposta['stato'] === 404);
+        verifica('API evento con sessione inesistente: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'tipo_non_valido',
+            'target' => 'Pulsante',
+        ]);
+        verifica('API evento con tipo errato: status 422', $risposta['stato'] === 422);
+        verifica('API evento con tipo errato: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'click',
+            'target' => '   ',
+        ]);
+        verifica('API evento con target vuoto: status 422', $risposta['stato'] === 422);
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'click',
+            'target' => 'Pulsante',
+            'esito' => 'esito_non_valido',
+        ]);
+        verifica('API evento con esito errato: status 422', $risposta['stato'] === 422);
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'click',
+            'target' => ['non', 'testo'],
+        ]);
+        verifica('API evento con target non testuale: status 422', $risposta['stato'] === 422);
+        verifica('API evento con target non testuale: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', null, '{"sessione_id":');
+        verifica('API evento con JSON non valido: status 422', $risposta['stato'] === 422);
+        verifica('API evento con JSON non valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/evento.php');
+        verifica('API evento: metodo GET rifiutato', $risposta['stato'] === 405);
+        verifica('API evento: header Allow POST', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: POST'));
+    } finally {
+        if ($serverApi !== null) {
+            ferma_server_test($serverApi);
+        }
+    }
 
     $pdoTest->exec('DELETE FROM eventi');
     $pdoTest->exec('DELETE FROM sessioni');
