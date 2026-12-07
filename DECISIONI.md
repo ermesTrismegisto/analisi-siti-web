@@ -1,4 +1,4 @@
-# DECISIONI.md — Registro delle decisioni di progetto
+﻿# DECISIONI.md — Registro delle decisioni di progetto
 
 Decisioni prese dal gruppo, con data, motivo e alternative scartate. Le decisioni si aggiornano solo dopo una discussione del gruppo.
 
@@ -9,6 +9,15 @@ Decisioni prese dal gruppo, con data, motivo e alternative scartate. Le decision
 | 02/12/2026 | Nessun dato personale reale; ogni studente usa un nome fittizio scelto da lui; nessuna password o chiave nel codice. | Gli utenti sono minorenni; per analizzare l'usabilità non serve sapere chi sono. | Account con nome, cognome ed email; accesso con account Google della scuola. |
 | 02/12/2026 | I dati si esportano in CSV con intestazioni di colonna in italiano. | Si apre con Excel o Fogli Google e permette di confrontare i dati oggettivi (tempi, ritorni, azioni) con ciò che gli studenti dicono nei test, perché i giudizi personali da soli possono essere poco affidabili. | Report PDF (non si può rielaborare); solo grafici dentro l'app. |
 | 02/12/2026 | Gli user test si fanno con il browser Ego Lite, in cui l'agente AI muove il cursore in modo visibile, e con test a coppie tra studenti (co-scoperta). | Con Ego Lite tutto il gruppo vede passo per passo cosa fa l'agente; il test a coppie fa parlare gli studenti in modo naturale ed è meno intimidatorio del test da soli davanti a un adulto. Condizione: Ego Lite usa un profilo dedicato al progetto, senza account personali, solo su localhost e sulle pagine di prova. | Test automatici senza finestra visibile (la classe non vede nulla); test individuale con "pensiero ad alta voce". |
-| — | *Da compilare dal gruppo.* | — | — |
+| 07/12/2026 | Il progetto MVP v1 viene sostituito dalla versione v2: editor visuale semplice ispirato a Google Sites, con stesso obiettivo didattico ma perimetro e stack aggiornati. | Il gruppo richiede un editor più completo e misurazioni di usabilità più strutturate, mantenendo l'uso scolastico e locale. | Continuare solo con l'MVP v1; creare un progetto separato senza riuso del lavoro esistente. |
+| 07/12/2026 | Stack v2: HTML5/CSS moderno/Bootstrap 5.3 locale, JavaScript ES modules + `fetch()`, Alpine.js 3, interact.js, Chart.js 4 (tutte locali), PHP 8.0+ con API JSON e PDO, MySQL/MariaDB su XAMPP. Nessun CDN o servizio esterno. | Permette drag and drop/resize, interfaccia reattiva e grafici senza costi e senza dipendenze remote; PHP 8.0+ è compatibile con l'XAMPP già in uso. | Mantenere jQuery (meno adatto alla nuova UI a componenti); usare framework/build complessi; usare servizi cloud a pagamento. |
+| 07/12/2026 | Si analizzano solo pagine locali (`localhost`/`127.0.0.1`) e l'identità utente resta uno pseudonimo di sessione, senza registrazione né password. Lo pseudonimo può essere `AgenteAI` per la demo. | Evita dati personali, problemi di sicurezza/CORS e copia di siti esterni; mantiene la raccolta dati per sessione. | Account con password; analisi di siti esterni tramite proxy/salvataggio completo. |
+| 07/12/2026 | Export per sessione: CSV Excel (`;`), CSV Python (`,`), JSON e script Python `.py` per Google Colab (pandas/matplotlib). | Copre sia il lavoro in Excel sia l'analisi riproducibile in Colab; JSON conserva la struttura completa. | Solo CSV; solo notebook `.ipynb`; dashboard solo interna. |
+| 07/12/2026 | I parametri misurati automaticamente sono solo 6: efficacia, efficienza, errori, apprendibilità/autonomia, frustrazione/comportamento, accessibilità/leggibilità CCI. | Sono osservabili con eventi, tempi e controlli dell'interfaccia; altri parametri richiesti in letteratura non sono misurabili in modo affidabile in questo contesto. | Includere eye-tracking/biometria/SUS automatico/valutazioni AI esterne (non realistici o fuori perimetro). |
+| 07/12/2026 | Demo Ego Lite: l'agente AI può operare nell'editor con mouse/click/drag and drop per migliorare usabilità e accessibilità; la sessione usa pseudonimo `AgenteAI` e registra le stesse metriche. | Rende visibile agli studenti il comportamento dell'agente e produce dati confrontabili con le sessioni umane. | Demo solo descrittiva senza registrazione; integrazione con API AI esterne. |
 
 ## Da decidere
+
+- Scelta delle librerie locali esatte (versioni dei file Bootstrap/Alpine/interact/Chart da includere in `vendor/` o `css/js`).
+- Formato dettagliato del JSON e delle colonne CSV/metriche per i 6 parametri.
+- Elenco delle pagine di prova locali e dei compiti assegnati agli studenti.
