@@ -41,6 +41,7 @@ function h(string $valore): string
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
     <title>Analizzatore di usabilità — editor</title>
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="css/stile.css">
@@ -101,6 +102,75 @@ function h(string $valore): string
                         <div id="selezione-dettaglio" class="selezione-dettaglio" hidden>
                             <p class="etichetta-tipo" id="selezione-tipo">Elemento</p>
                             <p class="testo-selezionato" id="selezione-testo"></p>
+
+                            <p id="nota-elemento" class="aiuto" hidden>
+                                Questo elemento non ha testo o colori da modificare.
+                            </p>
+
+                            <div id="strumenti-modifica" class="strumenti-modifica" hidden>
+                                <h3>Modifica</h3>
+
+                                <div class="gruppo-controllo" id="gruppo-testo">
+                                    <label for="controllo-testo">Testo</label>
+                                    <textarea id="controllo-testo" class="campo-testo" rows="2" maxlength="500"></textarea>
+                                    <p class="aiuto">Massimo 500 caratteri.</p>
+                                </div>
+
+                                <p id="nota-testo" class="aiuto" hidden>
+                                    Per cambiare il testo, seleziona un elemento di testo semplice.
+                                </p>
+
+                                <div class="gruppo-controllo" id="gruppo-font">
+                                    <label for="controllo-font">Carattere</label>
+                                    <select id="controllo-font" class="campo-select">
+                                        <option value="">Predefinito</option>
+                                        <option value="Arial">Arial</option>
+                                        <option value="Verdana">Verdana</option>
+                                        <option value="Georgia">Georgia</option>
+                                        <option value="Courier New">Courier New</option>
+                                        <option value="Times New Roman">Times New Roman</option>
+                                    </select>
+                                </div>
+
+                                <div class="gruppo-controllo" id="gruppo-dimensione">
+                                    <label for="controllo-dimensione">Dimensione testo</label>
+                                    <div class="riga-range">
+                                        <input type="range" id="controllo-dimensione" min="12" max="48" step="1" value="16">
+                                        <output id="valore-dimensione" for="controllo-dimensione">16 px</output>
+                                    </div>
+                                </div>
+
+                                <div class="gruppo-controllo" id="gruppo-colori">
+                                    <span class="etichetta-gruppo">Colori</span>
+                                    <div class="riga-colori">
+                                        <label class="campo-colore">
+                                            <span>Testo</span>
+                                            <input type="color" id="controllo-colore-testo" value="#000000">
+                                        </label>
+                                        <label class="campo-colore">
+                                            <span>Sfondo</span>
+                                            <input type="color" id="controllo-colore-sfondo" value="#ffffff">
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="gruppo-controllo" id="gruppo-dimensione-bottone" hidden>
+                                    <label for="controllo-dimensione-bottone">Dimensione bottone</label>
+                                    <div class="riga-range">
+                                        <input type="range" id="controllo-dimensione-bottone" min="44" max="96" step="2" value="44">
+                                        <output id="valore-dimensione-bottone" for="controllo-dimensione-bottone">44 px</output>
+                                    </div>
+                                    <p class="aiuto">Minimo 44 px per il tocco.</p>
+                                </div>
+                            </div>
+
+                            <div id="avvisi-accessibilita" class="avvisi-accessibilita" role="status" aria-live="polite" hidden>
+                                <p id="avviso-contrasto" hidden></p>
+                                <p id="avviso-target" hidden></p>
+                            </div>
+
+                            <p id="stato-salvataggio" class="stato-salvataggio" role="status" aria-live="polite"></p>
+
                             <button type="button" id="deseleziona" class="pulsante pulsante-secondario pulsante-piccolo">
                                 Deseleziona
                             </button>

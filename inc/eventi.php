@@ -22,6 +22,83 @@ function esiti_evento_validi(): array
     return ['ok', 'errore', 'parziale', 'annullato'];
 }
 
+function tipi_evento_stile(): array
+{
+    return ['modifica_testo', 'modifica_colore', 'modifica_font', 'modifica_dimensione'];
+}
+
+function valida_valore_evento(string $tipo, ?string $valore): void
+{
+    if (!in_array($tipo, tipi_evento_stile(), true)) {
+        return;
+    }
+
+    if ($valore === null || trim($valore) === '') {
+        throw new InvalidArgumentException('Il valore della modifica è obbligatorio.');
+    }
+
+    $dati = json_decode($valore, true);
+    if (!is_array($dati) || json_last_error() !== JSON_ERROR_NONE) {
+        throw new InvalidArgumentException('Il valore della modifica non è un JSON valido.');
+    }
+
+    if ($tipo === 'modifica_testo') {
+        $testo = $dati['testo'] ?? null;
+        if (!is_string($testo) || trim($testo) === '' || mb_strlen($testo) > 500) {
+            throw new InvalidArgumentException('Il testo deve contenere da 1 a 500 caratteri.');
+        }
+        return;
+    }
+
+    if ($tipo === 'modifica_colore') {
+        $proprieta = $dati['proprieta'] ?? null;
+        $colore = $dati['colore'] ?? null;
+
+        if (!is_string($proprieta) || !in_array($proprieta, ['testo', 'sfondo'], true)) {
+            throw new InvalidArgumentException('La proprietà del colore non è prevista.');
+        }
+
+        if (!is_string($colore) || preg_match('/^#[0-9a-fA-F]{6}$/', $colore) !== 1) {
+            throw new InvalidArgumentException('Il colore deve essere nel formato #RRGGBB.');
+        }
+        return;
+    }
+
+    if ($tipo === 'modifica_font') {
+        $font = $dati['font'] ?? null;
+        $consentiti = ['Predefinito', 'Arial', 'Verdana', 'Georgia', 'Courier New', 'Times New Roman'];
+
+        if (!is_string($font) || !in_array($font, $consentiti, true)) {
+            throw new InvalidArgumentException('Il carattere scelto non è previsto.');
+        }
+        return;
+    }
+
+    $proprieta = $dati['proprieta'] ?? null;
+    $dimensione = $dati['dimensione'] ?? null;
+
+    if (!is_string($proprieta) || !in_array($proprieta, ['testo', 'bottone'], true)) {
+        throw new InvalidArgumentException('La proprietà della dimensione non è prevista.');
+    }
+
+    if (is_string($dimensione) && preg_match('/^\d+$/', $dimensione) === 1) {
+        $dimensione = (int) $dimensione;
+    }
+
+    if (!is_int($dimensione)) {
+        throw new InvalidArgumentException('La dimensione deve essere un numero intero.');
+    }
+
+    $minimo = $proprieta === 'testo' ? 12 : 44;
+    $massimo = $proprieta === 'testo' ? 48 : 96;
+
+    if ($dimensione < $minimo || $dimensione > $massimo) {
+        throw new InvalidArgumentException(
+            'La dimensione deve essere compresa tra ' . $minimo . ' e ' . $massimo . ' px.'
+        );
+    }
+}
+
 function salva_evento(
     PDO $pdo,
     int $sessioneId,
@@ -37,6 +114,8 @@ function salva_evento(
     if (!in_array($tipo, tipi_evento_validi(), true)) {
         throw new InvalidArgumentException('Il tipo di evento non è previsto.');
     }
+
+    valida_valore_evento($tipo, $valore);
 
     $target = trim($target);
     if ($target === '' || mb_strlen($target) > 255) {

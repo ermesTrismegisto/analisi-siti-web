@@ -117,7 +117,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 
 **Obiettivo:** modificare testo, font, colori e dimensioni con controlli semplici.
 
-**File coinvolti:** `js/editor.js`, `css/stile.css`, `api/evento.php`, `tests/run.php`.
+**File coinvolti:** `js/editor.js`, `editor.php`, `css/stile.css`, `inc/eventi.php`, `tests/run.php`.
 
 **Test automatico:**
 - Cambio font/colore/dimensione applica stile e salva evento.
@@ -129,7 +129,9 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** slider e pulsanti usabili con tocco.
 **Commit:** `passo 3: modifiche visuali accessibili`
 
-**Stato:** da fare
+**Verifica:** `php tests/run.php` con 204 verifiche superate (validazione JSON lato PHP, range 12–48 px per il testo e 44–96 px per i bottoni, valori fuori range e colori errati rifiutati). Browser headless Edge con sessione `VerificaPasso3`: testo, font Georgia, dimensione 36 px, colori testo/sfondo e bottone a 96 px applicati; avviso di contrasto e avviso target sotto 44 px visibili; testo vuoto rifiutato; 10 eventi salvati, inclusi 2 con esito `parziale` per il contrasto e 1 `errore` per il valore non valido. Mobile 360 px: nessuno scroll orizzontale, pannello sotto l'anteprima, slider alto 44 px, campi colore 44×44 px e pulsante di deselezione alto 44 px.
+
+**Stato:** fatto
 
 ## Passo 4 — Drag/drop e ridimensionamento
 

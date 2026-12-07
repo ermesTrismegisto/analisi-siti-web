@@ -305,6 +305,41 @@ verifica('JS: modulo ES', str_contains($appJs, 'export function') && str_contain
 verifica('JS editor: selezione nell iframe', str_contains($jsEditor, 'contentDocument') && str_contains($jsEditor, 'data-editor-selezionato') && str_contains($jsEditor, "addEventListener('click'"));
 verifica('JS editor: hover e deselezione', str_contains($jsEditor, 'editor-v2-hover') && str_contains($jsEditor, 'function deseleziona'));
 verifica('JS editor: stile iniettato nell anteprima', str_contains($jsEditor, 'outline: 3px solid #f59e0b'));
+verifica(
+    'Editor: controlli per testo, font, colori e dimensioni',
+    str_contains($editor, 'id="controllo-testo"')
+    && str_contains($editor, 'id="controllo-font"')
+    && str_contains($editor, 'id="controllo-dimensione"')
+    && str_contains($editor, 'id="controllo-colore-testo"')
+    && str_contains($editor, 'id="controllo-colore-sfondo"')
+    && str_contains($editor, 'id="controllo-dimensione-bottone"')
+);
+verifica(
+    'Editor: area avvisi e stato salvataggio',
+    str_contains($editor, 'id="avvisi-accessibilita"')
+    && str_contains($editor, 'id="avviso-contrasto"')
+    && str_contains($editor, 'id="avviso-target"')
+    && str_contains($editor, 'id="stato-salvataggio"')
+);
+verifica(
+    'CSS: controlli accessibili e avvisi',
+    str_contains($css, '.strumenti-modifica')
+    && str_contains($css, '.gruppo-controllo')
+    && str_contains($css, '.campo-colore')
+    && str_contains($css, '.avvisi-accessibilita')
+);
+verifica(
+    'JS editor: salva le modifiche come eventi',
+    str_contains($jsEditor, "from './api.js'")
+    && str_contains($jsEditor, 'async function registraModifica')
+    && str_contains($jsEditor, "tipo: 'errore'")
+);
+verifica(
+    'JS editor: controlla contrasto e target',
+    str_contains($jsEditor, 'function rapportoContrasto')
+    && str_contains($jsEditor, 'function controllaContrasto')
+    && str_contains($jsEditor, 'function controllaTarget')
+);
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
 verifica('JS API: funzioni export e fetch', str_contains($jsApi, 'export async function creaSessione') && str_contains($jsApi, 'export async function salvaEvento') && str_contains($jsApi, 'fetch('));
@@ -330,6 +365,7 @@ verifica('Esiste crea_sessione', function_exists('crea_sessione'));
 verifica('Esiste trova_sessione', function_exists('trova_sessione'));
 verifica('Esiste elenca_sessioni', function_exists('elenca_sessioni'));
 verifica('Esiste salva_evento', function_exists('salva_evento'));
+verifica('Esiste valida_valore_evento', function_exists('valida_valore_evento'));
 verifica('Esiste trova_evento', function_exists('trova_evento'));
 verifica('Esiste elenca_eventi_sessione', function_exists('elenca_eventi_sessione'));
 
@@ -438,6 +474,62 @@ try {
     }
     verifica('Target evento vuoto rifiutato', $targetVuotoRifiutato);
 
+    $idEventoStile = salva_evento(
+        $pdoTest,
+        $idSessione,
+        'modifica_font',
+        'header > h1',
+        '{"font":"Arial"}',
+        'ok'
+    );
+    verifica('Evento modifica font salvato', $idEventoStile > 0);
+    $eventoStile = trova_evento($pdoTest, $idEventoStile);
+    verifica(
+        'Evento modifica font: tipo e valore salvati',
+        is_array($eventoStile)
+        && $eventoStile['tipo'] === 'modifica_font'
+        && $eventoStile['valore'] === '{"font":"Arial"}'
+    );
+
+    $casiValoreStile = [
+        ['modifica_font', '{"font":"Arial"}', true],
+        ['modifica_font', '{"font":"Predefinito"}', true],
+        ['modifica_font', '{"font":"Comic Sans"}', false],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":12}', true],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":11}', false],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":48}', true],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":49}', false],
+        ['modifica_dimensione', '{"proprieta":"bottone","dimensione":44}', true],
+        ['modifica_dimensione', '{"proprieta":"bottone","dimensione":43}', false],
+        ['modifica_dimensione', '{"proprieta":"bottone","dimensione":96}', true],
+        ['modifica_dimensione', '{"proprieta":"bottone","dimensione":97}', false],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":"36"}', true],
+        ['modifica_dimensione', '{"proprieta":"testo","dimensione":36.5}', false],
+        ['modifica_colore', '{"proprieta":"testo","colore":"#112233"}', true],
+        ['modifica_colore', '{"proprieta":"sfondo","colore":"#FFFFFF"}', true],
+        ['modifica_colore', '{"proprieta":"testo","colore":"rosso"}', false],
+        ['modifica_colore', '{"proprieta":"bordo","colore":"#112233"}', false],
+        ['modifica_testo', '{"testo":"Nuovo testo"}', true],
+        ['modifica_testo', '{"testo":""}', false],
+        ['modifica_testo', '{"testo":"' . str_repeat('a', 501) . '"}', false],
+        ['modifica_dimensione', 'non-json', false],
+    ];
+
+    foreach ($casiValoreStile as [$tipoStile, $valoreStile, $attesoStile]) {
+        $accettato = true;
+        try {
+            salva_evento($pdoTest, $idSessione, $tipoStile, 'Elemento di prova', $valoreStile);
+        } catch (InvalidArgumentException $e) {
+            $accettato = false;
+        }
+
+        verifica(
+            'Valore ' . $tipoStile . ' ' . ($attesoStile ? 'valido' : 'fuori range')
+            . ($attesoStile ? ' accettato' : ' rifiutato'),
+            $accettato === $attesoStile
+        );
+    }
+
     $configTest = require percorso($radice, 'inc/config.php');
     $nomeDbTest = (string) ($configTest['test_name'] ?? 'analisi_siti_web_test');
     $serverApi = null;
@@ -500,6 +592,65 @@ try {
         $eventoApi = trova_evento($pdoTest, $idEventoApi);
         verifica('API evento valido: salvato nel database', is_array($eventoApi) && (int) $eventoApi['sessione_id'] === $idApi);
         verifica('API evento valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'modifica_dimensione',
+            'target' => 'header > h1',
+            'valore' => '{"proprieta":"testo","dimensione":36}',
+            'esito' => 'parziale',
+        ]);
+        $jsonEventoStile = $risposta['json'];
+        verifica('API modifica dimensione valida: status 201', $risposta['stato'] === 201);
+        verifica(
+            'API modifica dimensione valida: tipo e valore salvati',
+            is_array($jsonEventoStile)
+            && ($jsonEventoStile['tipo'] ?? '') === 'modifica_dimensione'
+            && ($jsonEventoStile['valore'] ?? '') === '{"proprieta":"testo","dimensione":36}'
+        );
+        verifica('API modifica dimensione valida: esito parziale', is_array($jsonEventoStile) && ($jsonEventoStile['esito'] ?? '') === 'parziale');
+        verifica('API modifica dimensione valida: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'modifica_dimensione',
+            'target' => 'header > h1',
+            'valore' => '{"proprieta":"testo","dimensione":99}',
+            'esito' => 'ok',
+        ]);
+        verifica('API modifica dimensione fuori range: status 422', $risposta['stato'] === 422);
+        verifica('API modifica dimensione fuori range: messaggio chiaro', str_contains($risposta['corpo'], 'dimensione') && str_contains($risposta['corpo'], '12'));
+        verifica('API modifica dimensione fuori range: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'modifica_colore',
+            'target' => 'header > h1',
+            'valore' => '{"proprieta":"testo","colore":"rosso"}',
+            'esito' => 'ok',
+        ]);
+        verifica('API modifica colore non valido: status 422', $risposta['stato'] === 422);
+        verifica('API modifica colore non valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'modifica_testo',
+            'target' => 'header > h1',
+            'valore' => '{"testo":""}',
+            'esito' => 'ok',
+        ]);
+        verifica('API modifica testo vuoto: status 422', $risposta['stato'] === 422);
+        verifica('API modifica testo vuoto: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'modifica_font',
+            'target' => 'header > h1',
+            'valore' => '{"font":',
+            'esito' => 'ok',
+        ]);
+        verifica('API modifica font con JSON non valido: status 422', $risposta['stato'] === 422);
+        verifica('API modifica font con JSON non valido: nessun errore PHP', risposta_senza_errori_php($risposta));
 
         $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
             'sessione_id' => 999999,
