@@ -85,7 +85,8 @@ function h(string $valore): string
                     <h2 id="titolo-comandi">Selezione</h2>
                     <p id="istruzioni-selezione" class="nota">
                         Clicca o tocca un elemento dell'anteprima per selezionarlo.
-                        I comandi per modificarlo arriveranno nel passo 3.
+                        Poi trascinalo per spostarlo, usa la maniglia arancione per
+                        ridimensionarlo oppure i pulsanti del pannello.
                     </p>
 
                     <div id="avviso-origine" class="avviso avviso-errore" role="alert" hidden>
@@ -104,7 +105,8 @@ function h(string $valore): string
                             <p class="testo-selezionato" id="selezione-testo"></p>
 
                             <p id="nota-elemento" class="aiuto" hidden>
-                                Questo elemento non ha testo o colori da modificare.
+                                Questo elemento non ha testo o colori da modificare,
+                                ma puoi spostarlo e ridimensionarlo.
                             </p>
 
                             <div id="strumenti-modifica" class="strumenti-modifica" hidden>
@@ -162,6 +164,51 @@ function h(string $valore): string
                                     </div>
                                     <p class="aiuto">Minimo 44 px per il tocco.</p>
                                 </div>
+
+                                <div class="gruppo-controllo" id="gruppo-geometria">
+                                    <span class="etichetta-gruppo">Posizione e dimensione</span>
+                                    <p class="aiuto">
+                                        Trascina l'elemento per spostarlo. Trascina la maniglia
+                                        arancione per ridimensionarlo.
+                                    </p>
+
+                                    <div class="griglia-spostamento" role="group" aria-label="Sposta l'elemento selezionato">
+                                        <span aria-hidden="true"></span>
+                                        <button type="button" class="pulsante pulsante-secondario pulsante-freccia" id="sposta-su" aria-label="Sposta su di 10 pixel">↑</button>
+                                        <span aria-hidden="true"></span>
+                                        <button type="button" class="pulsante pulsante-secondario pulsante-freccia" id="sposta-sinistra" aria-label="Sposta a sinistra di 10 pixel">←</button>
+                                        <span class="centro-griglia" aria-hidden="true">10 px</span>
+                                        <button type="button" class="pulsante pulsante-secondario pulsante-freccia" id="sposta-destra" aria-label="Sposta a destra di 10 pixel">→</button>
+                                        <span aria-hidden="true"></span>
+                                        <button type="button" class="pulsante pulsante-secondario pulsante-freccia" id="sposta-giu" aria-label="Sposta giù di 10 pixel">↓</button>
+                                        <span aria-hidden="true"></span>
+                                    </div>
+
+                                    <p id="posizione-elemento" class="valore-geometria">Posizione: 0, 0 px</p>
+
+                                    <div class="gruppo-controllo">
+                                        <label for="controllo-larghezza">Larghezza</label>
+                                        <div class="riga-range">
+                                            <input type="range" id="controllo-larghezza" min="44" max="1000" step="1" value="100">
+                                            <output id="valore-larghezza" for="controllo-larghezza">100 px</output>
+                                        </div>
+                                    </div>
+
+                                    <div class="gruppo-controllo">
+                                        <label for="controllo-altezza">Altezza</label>
+                                        <div class="riga-range">
+                                            <input type="range" id="controllo-altezza" min="44" max="1000" step="1" value="100">
+                                            <output id="valore-altezza" for="controllo-altezza">100 px</output>
+                                        </div>
+                                    </div>
+
+                                    <p id="dimensioni-elemento" class="valore-geometria">Dimensione: 100 × 100 px</p>
+
+                                    <button type="button" id="ripristina-geometria" class="pulsante pulsante-secondario pulsante-piccolo">
+                                        Ripristina posizione e dimensione
+                                    </button>
+                                    <p class="aiuto">Minimo 44 px. I pulsanti funzionano anche con la tastiera.</p>
+                                </div>
                             </div>
 
                             <div id="avvisi-accessibilita" class="avvisi-accessibilita" role="status" aria-live="polite" hidden>
@@ -183,6 +230,7 @@ function h(string $valore): string
         <?php endif; ?>
     </main>
 
+    <script src="vendor/interact.min.js"></script>
     <script type="module" src="js/app.js"></script>
     <script type="module" src="js/editor.js"></script>
 </body>

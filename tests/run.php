@@ -261,6 +261,7 @@ $fileRichiesti = [
     'api/evento.php',
     'js/api.js',
     'js/editor.js',
+    'js/dragdrop.js',
     'sql/schema.sql',
     'css/stile.css',
     'css/bootstrap.min.css',
@@ -290,6 +291,7 @@ $apiSessione = (string) file_get_contents(percorso($radice, 'api/sessione.php'))
 $apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
 $jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
 $jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
+$jsDragDrop = (string) file_get_contents(percorso($radice, 'js/dragdrop.js'));
 
 verifica('Home: modulo di avvio sessione', str_contains($index, '<form') && str_contains($index, 'name="pseudonimo"') && str_contains($index, 'name="url"'));
 verifica('Home: esempi inclusi AgenteAI', str_contains($index, 'AgenteAI'));
@@ -339,6 +341,57 @@ verifica(
     str_contains($jsEditor, 'function rapportoContrasto')
     && str_contains($jsEditor, 'function controllaContrasto')
     && str_contains($jsEditor, 'function controllaTarget')
+);
+verifica(
+    'Editor: carica interact.js locale',
+    str_contains($editor, '<script src="vendor/interact.min.js"></script>')
+);
+verifica(
+    'Editor: controlli per spostamento e ridimensionamento',
+    str_contains($editor, 'id="gruppo-geometria"')
+    && str_contains($editor, 'id="sposta-su"')
+    && str_contains($editor, 'id="sposta-giu"')
+    && str_contains($editor, 'id="sposta-sinistra"')
+    && str_contains($editor, 'id="sposta-destra"')
+    && str_contains($editor, 'id="ripristina-geometria"')
+    && str_contains($editor, 'id="controllo-larghezza"')
+    && str_contains($editor, 'id="controllo-altezza"')
+    && str_contains($editor, 'id="posizione-elemento"')
+    && str_contains($editor, 'id="dimensioni-elemento"')
+);
+verifica(
+    'CSS: griglia di spostamento e pulsanti da 44 px',
+    str_contains($css, '.griglia-spostamento')
+    && str_contains($css, '.pulsante.pulsante-freccia')
+    && str_contains($css, 'var(--target-minimo)')
+    && str_contains($css, '.valore-geometria')
+);
+verifica(
+    'JS drag and drop: interact, mouse, dito e limiti',
+    str_contains($jsDragDrop, 'export function creaGestoreGeometria')
+    && str_contains($jsDragDrop, 'apiInteract(elemento).draggable')
+    && str_contains($jsDragDrop, 'apiInteract(maniglia).draggable')
+    && str_contains($jsDragDrop, 'interactApi = null')
+    && str_contains($jsDragDrop, 'minimo: 44')
+    && str_contains($jsDragDrop, 'data-editor-maniglia')
+    && str_contains($jsEditor, 'touch-action: none')
+);
+verifica(
+    'JS editor: carica interact nella pagina di anteprima',
+    str_contains($jsEditor, 'function assicuraInteract')
+    && str_contains($jsEditor, 'const finestra = documento.defaultView')
+    && str_contains($jsEditor, 'finestra.interact')
+    && str_contains($jsEditor, "new URL('vendor/interact.min.js', window.location.href)")
+    && str_contains($jsEditor, 'data-editor-interact')
+);
+verifica(
+    'JS editor: usa il gestore geometria e salva drag/resize',
+    str_contains($jsEditor, "from './dragdrop.js'")
+    && str_contains($jsEditor, 'creaGestoreGeometria')
+    && str_contains($jsEditor, 'interactApi')
+    && str_contains($jsEditor, "registraModifica('drag'")
+    && str_contains($jsEditor, "registraModifica('resize'")
+    && str_contains($jsEditor, "esito: 'annullato'")
 );
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
@@ -491,6 +544,28 @@ try {
         && $eventoStile['valore'] === '{"font":"Arial"}'
     );
 
+    $valoreDrag = '{"posizione":{"left":12,"top":-8},"metodo":"mouse"}';
+    $idEventoDrag = salva_evento($pdoTest, $idSessione, 'drag', 'main img', $valoreDrag, 'ok');
+    $eventoDrag = trova_evento($pdoTest, $idEventoDrag);
+    verifica('Evento drag salvato', $idEventoDrag > 0);
+    verifica(
+        'Evento drag: posizione salvata',
+        is_array($eventoDrag)
+        && $eventoDrag['tipo'] === 'drag'
+        && $eventoDrag['valore'] === $valoreDrag
+    );
+
+    $valoreResize = '{"dimensione":{"larghezza":180,"altezza":44},"metodo":"pulsanti"}';
+    $idEventoResize = salva_evento($pdoTest, $idSessione, 'resize', 'main button', $valoreResize, 'ok');
+    $eventoResize = trova_evento($pdoTest, $idEventoResize);
+    verifica('Evento resize salvato', $idEventoResize > 0);
+    verifica(
+        'Evento resize: dimensione salvata',
+        is_array($eventoResize)
+        && $eventoResize['tipo'] === 'resize'
+        && $eventoResize['valore'] === $valoreResize
+    );
+
     $casiValoreStile = [
         ['modifica_font', '{"font":"Arial"}', true],
         ['modifica_font', '{"font":"Predefinito"}', true],
@@ -613,6 +688,40 @@ try {
 
         $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
             'sessione_id' => $idApi,
+            'tipo' => 'drag',
+            'target' => 'main img',
+            'valore' => '{"posizione":{"left":24,"top":16}}',
+            'esito' => 'ok',
+        ]);
+        $jsonEventoDrag = $risposta['json'];
+        verifica('API drag valido: status 201', $risposta['stato'] === 201);
+        verifica(
+            'API drag valido: tipo e posizione salvati',
+            is_array($jsonEventoDrag)
+            && ($jsonEventoDrag['tipo'] ?? '') === 'drag'
+            && ($jsonEventoDrag['valore'] ?? '') === '{"posizione":{"left":24,"top":16}}'
+        );
+        verifica('API drag valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
+            'tipo' => 'resize',
+            'target' => 'main button',
+            'valore' => '{"dimensione":{"larghezza":180,"altezza":44}}',
+            'esito' => 'ok',
+        ]);
+        $jsonEventoResize = $risposta['json'];
+        verifica('API resize valido: status 201', $risposta['stato'] === 201);
+        verifica(
+            'API resize valido: tipo e dimensione salvati',
+            is_array($jsonEventoResize)
+            && ($jsonEventoResize['tipo'] ?? '') === 'resize'
+            && ($jsonEventoResize['valore'] ?? '') === '{"dimensione":{"larghezza":180,"altezza":44}}'
+        );
+        verifica('API resize valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/evento.php', [
+            'sessione_id' => $idApi,
             'tipo' => 'modifica_dimensione',
             'target' => 'header > h1',
             'valore' => '{"proprieta":"testo","dimensione":99}',
@@ -704,6 +813,7 @@ try {
         verifica('Editor locale: anteprima presente', str_contains($risposta['corpo'], 'id="anteprima-pagina"'));
         verifica('Editor locale: pannello selezione presente', str_contains($risposta['corpo'], 'id="selezione-dettaglio"') && str_contains($risposta['corpo'], 'id="deseleziona"'));
         verifica('Editor locale: modulo selezione caricato', str_contains($risposta['corpo'], 'js/editor.js'));
+        verifica('Editor locale: interact e controlli geometria caricati', str_contains($risposta['corpo'], 'vendor/interact.min.js') && str_contains($risposta['corpo'], 'id="gruppo-geometria"'));
         verifica('Editor locale: nessun errore PHP', risposta_senza_errori_php($risposta));
 
         $idEsterno = crea_sessione($pdoTest, 'Esterno', 'https://example.com');

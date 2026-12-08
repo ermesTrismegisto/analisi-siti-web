@@ -9,8 +9,8 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | 0 | Base v2: struttura, librerie locali, schema DB, avvio sessione con pseudonimo/URL locale | fatto |
 | 1 | API JSON per sessioni ed eventi; salvataggio metriche base | fatto |
 | 2 | Editor visuale: anteprima pagina locale e selezione blocchi | fatto |
-| 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | da fare |
-| 4 | Drag and drop e ridimensionamento con alternativa accessibile | da fare |
+| 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | fatto |
+| 4 | Drag and drop e ridimensionamento con alternativa accessibile | fatto |
 | 5 | Misurazione 6 parametri e cruscotto con grafici | da fare |
 | 6 | Export CSV/JSON e script Python `.py` per Colab | da fare |
 | 7 | Demo Ego Lite con sessione `AgenteAI` e verifica finale | da fare |
@@ -149,7 +149,16 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** drag funziona con dito, target >= 44 px.
 **Commit:** `passo 4: drag drop e resize accessibili`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 222 verifiche, 0 fallite.
+- Browser headless Edge, sessione `AgenteAI`: immagine trascinata a `70,35 px`; bottone ridimensionato con maniglia a `215×69 px`; slider larghezza portato a `240 px`; spostamento con tastiera a `top: -10 px`; ripristino di posizione e dimensione con esito `annullato`.
+- La maniglia dedicata misura 44×44 px e accetta il trascinamento da tutto il suo interno. Il ridimensionamento via slider salva un evento `resize` con dimensioni precedenti e nuove.
+- Interact.js viene caricato dentro l'iframe dell'anteprima: il caricamento nella pagina padre non faceva partire gli eventi di trascinamento sugli elementi dell'anteprima.
+- Il ripristino rimette anche `display`, oltre a posizione e dimensioni, evitando residui dello stile applicato per il resize.
+- Eventi verificati nel DB: `drag` per immagine e spostamento con pulsanti, `resize` da maniglia e da slider, `drag` con esito `annullato` per il ripristino.
+- Mobile 360 px: nessuno scroll orizzontale, pannello sotto l'anteprima, frecce 44×44 px, slider alti 44 px, ripristino alto 58 px, maniglia 44×44 px; trascinamento dell'immagine a `55,30 px` con evento salvato.
+
+**Stato:** fatto
 
 ## Passo 5 — Metriche e cruscotto
 

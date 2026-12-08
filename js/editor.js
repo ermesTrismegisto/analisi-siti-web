@@ -1,5 +1,6 @@
 // Selezione e modifiche visuali dentro l'anteprima locale.
 import { salvaEvento } from './api.js';
+import { creaGestoreGeometria, LIMITI_GEOMETRIA } from './dragdrop.js';
 
 const iframe = document.querySelector('#anteprima-pagina');
 const areaEditor = document.querySelector('#editor');
@@ -25,6 +26,17 @@ const controlloColoreSfondo = document.querySelector('#controllo-colore-sfondo')
 const gruppoDimensioneBottone = document.querySelector('#gruppo-dimensione-bottone');
 const controlloDimensioneBottone = document.querySelector('#controllo-dimensione-bottone');
 const valoreDimensioneBottone = document.querySelector('#valore-dimensione-bottone');
+const controlloLarghezza = document.querySelector('#controllo-larghezza');
+const valoreLarghezza = document.querySelector('#valore-larghezza');
+const controlloAltezza = document.querySelector('#controllo-altezza');
+const valoreAltezza = document.querySelector('#valore-altezza');
+const posizioneElemento = document.querySelector('#posizione-elemento');
+const dimensioniElemento = document.querySelector('#dimensioni-elemento');
+const pulsanteSpostaSu = document.querySelector('#sposta-su');
+const pulsanteSpostaGiu = document.querySelector('#sposta-giu');
+const pulsanteSpostaSinistra = document.querySelector('#sposta-sinistra');
+const pulsanteSpostaDestra = document.querySelector('#sposta-destra');
+const pulsanteRipristinaGeometria = document.querySelector('#ripristina-geometria');
 const avvisiAccessibilita = document.querySelector('#avvisi-accessibilita');
 const avvisoContrasto = document.querySelector('#avviso-contrasto');
 const avvisoTarget = document.querySelector('#avviso-target');
@@ -59,6 +71,11 @@ let documentoAnteprima = null;
 let documentoCollegato = null;
 let elementoSelezionato = null;
 let elementoHover = null;
+let gestoreGeometria = null;
+let gestoreDocumento = null;
+let generazioneAnteprima = 0;
+let geometriaPrimaControlli = null;
+const promesseInteract = new WeakMap();
 let avvisiCorrenti = [];
 let testoIniziale = '';
 let timerStato = null;
@@ -422,12 +439,16 @@ function pulisciHover() {
 }
 
 function pulisciSelezione() {
+    if (gestoreGeometria) {
+        gestoreGeometria.deseleziona();
+    }
     if (documentoAnteprima) {
         documentoAnteprima.querySelectorAll('[data-editor-selezionato="true"]').forEach((elemento) => {
             elemento.removeAttribute('data-editor-selezionato');
         });
     }
     elementoSelezionato = null;
+    geometriaPrimaControlli = null;
     testoIniziale = '';
     pulisciHover();
 }
@@ -438,9 +459,16 @@ function deseleziona() {
 }
 
 function seleziona(elemento) {
+    if (elemento === elementoSelezionato) {
+        return;
+    }
+
     pulisciSelezione();
     elemento.setAttribute('data-editor-selezionato', 'true');
     elementoSelezionato = elemento;
+    if (gestoreGeometria) {
+        gestoreGeometria.seleziona(elemento);
+    }
     mostraDettaglio(elemento);
     popolaControlli(elemento);
     aggiornaAvvisiAccessibilita();
@@ -448,6 +476,10 @@ function seleziona(elemento) {
 
 function trovaBlocco(target) {
     if (!target || target.nodeType !== 1 || !target.closest) {
+        return null;
+    }
+
+    if (target.closest('[data-editor-maniglia]')) {
         return null;
     }
 
@@ -466,6 +498,10 @@ function trovaBlocco(target) {
 function gestisciClick(evento) {
     evento.preventDefault();
     evento.stopPropagation();
+
+    if (evento.target && evento.target.closest && evento.target.closest('[data-editor-maniglia]')) {
+        return;
+    }
 
     const blocco = trovaBlocco(evento.target);
     if (blocco) {
@@ -516,12 +552,43 @@ function iniettaStile(documento) {
             outline: 3px solid #f59e0b !important;
             outline-offset: 3px !important;
             box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.18) !important;
+            cursor: move !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+            touch-action: none !important;
         }
 
         .editor-v2-hover {
             outline: 2px dashed #1d4ed8 !important;
             outline-offset: 2px !important;
             cursor: pointer !important;
+        }
+
+        .editor-v2-maniglia {
+            position: fixed !important;
+            z-index: 2147483647 !important;
+            width: 44px !important;
+            height: 44px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
+            border: 0 !important;
+            cursor: nwse-resize !important;
+            touch-action: none !important;
+        }
+
+        .editor-v2-maniglia::after {
+            content: "" !important;
+            position: absolute !important;
+            top: 50% !important;
+            left: 50% !important;
+            width: 16px !important;
+            height: 16px !important;
+            margin: -8px 0 0 -8px !important;
+            background: #f59e0b !important;
+            border: 2px solid #ffffff !important;
+            border-radius: 4px !important;
+            box-shadow: 0 0 0 2px rgba(31, 41, 55, 0.45) !important;
         }
     `;
 
@@ -577,6 +644,11 @@ function aggiornaAvvisiAccessibilita() {
         avvisiAccessibilita.hidden = avvisiCorrenti.length === 0;
     }
 
+    aggiornaControlliGeometria();
+    if (gestoreGeometria) {
+        gestoreGeometria.aggiornaManiglia();
+    }
+
     return avvisiCorrenti;
 }
 
@@ -591,7 +663,7 @@ function popolaControlli(elemento) {
     const testoModificabile = elementoTestoModificabile(elemento);
 
     if (strumentiModifica) {
-        strumentiModifica.hidden = senzaTesto;
+        strumentiModifica.hidden = false;
     }
     if (notaElemento) {
         notaElemento.hidden = !senzaTesto;
@@ -604,6 +676,24 @@ function popolaControlli(elemento) {
         if (notaTesto) {
             notaTesto.hidden = true;
         }
+        if (gruppoFont) {
+            gruppoFont.hidden = true;
+        }
+        if (gruppoDimensione) {
+            gruppoDimensione.hidden = true;
+        }
+        if (gruppoColori) {
+            gruppoColori.hidden = true;
+        }
+        if (gruppoDimensioneBottone) {
+            gruppoDimensioneBottone.hidden = true;
+        }
+        if (controlloTesto) {
+            controlloTesto.disabled = true;
+            controlloTesto.value = '';
+        }
+        testoIniziale = '';
+        aggiornaControlliGeometria();
         aggiornaAvvisiAccessibilita();
         return;
     }
@@ -661,6 +751,139 @@ function popolaControlli(elemento) {
     aggiornaAvvisiAccessibilita();
 }
 
+function aggiornaControlliGeometria() {
+    if (!elementoSelezionato || !gestoreGeometria) {
+        return;
+    }
+
+    const geometria = gestoreGeometria.geometria();
+    const larghezza = limita(
+        geometria.dimensione.larghezza,
+        LIMITI_GEOMETRIA.minimo,
+        LIMITI_GEOMETRIA.massimo
+    );
+    const altezza = limita(
+        geometria.dimensione.altezza,
+        LIMITI_GEOMETRIA.minimo,
+        LIMITI_GEOMETRIA.massimo
+    );
+
+    if (controlloLarghezza) {
+        controlloLarghezza.value = String(larghezza);
+    }
+    if (valoreLarghezza) {
+        valoreLarghezza.textContent = larghezza + ' px';
+    }
+    if (controlloAltezza) {
+        controlloAltezza.value = String(altezza);
+    }
+    if (valoreAltezza) {
+        valoreAltezza.textContent = altezza + ' px';
+    }
+    if (posizioneElemento) {
+        posizioneElemento.textContent = 'Posizione: '
+            + geometria.posizione.left + ', ' + geometria.posizione.top + ' px';
+    }
+    if (dimensioniElemento) {
+        dimensioniElemento.textContent = 'Dimensione: '
+            + geometria.dimensione.larghezza + ' × ' + geometria.dimensione.altezza + ' px';
+    }
+
+    if (controlloDimensioneBottone && valoreDimensioneBottone && elementoConDimensioneBottone(elementoSelezionato)) {
+        const dimensione = limita(
+            geometria.dimensione.altezza,
+            LIMITI.bottone.minimo,
+            LIMITI.bottone.massimo
+        );
+        controlloDimensioneBottone.value = String(dimensione);
+        valoreDimensioneBottone.textContent = dimensione + ' px';
+    }
+}
+
+function spostaConPulsanti(dx, dy) {
+    if (!elementoSelezionato || !gestoreGeometria) {
+        return;
+    }
+
+    const risultato = gestoreGeometria.sposta(dx, dy, 'pulsanti');
+    if (!risultato) {
+        return;
+    }
+
+    aggiornaControlliGeometria();
+    registraModifica('drag', risultato);
+}
+
+function applicaDimensioniControlli(salva) {
+    if (!elementoSelezionato || !gestoreGeometria || !controlloLarghezza || !controlloAltezza) {
+        return null;
+    }
+
+    const larghezza = Number(controlloLarghezza.value);
+    const altezza = Number(controlloAltezza.value);
+    const valida = Number.isInteger(larghezza)
+        && Number.isInteger(altezza)
+        && larghezza >= LIMITI_GEOMETRIA.minimo
+        && larghezza <= LIMITI_GEOMETRIA.massimo
+        && altezza >= LIMITI_GEOMETRIA.minimo
+        && altezza <= LIMITI_GEOMETRIA.massimo;
+
+    if (!valida) {
+        if (salva) {
+            erroreControllo(
+                'Larghezza e altezza devono essere tra 44 e 1000 px.',
+                'resize',
+                { larghezza, altezza }
+            );
+        }
+        return null;
+    }
+
+    if (geometriaPrimaControlli === null) {
+        geometriaPrimaControlli = gestoreGeometria.geometria();
+    }
+
+    const risultato = gestoreGeometria.impostaDimensioni(larghezza, altezza, 'controlli');
+    if (!risultato) {
+        return null;
+    }
+
+    if (salva) {
+        const precedente = geometriaPrimaControlli
+            ? geometriaPrimaControlli.dimensione
+            : risultato.precedente;
+        geometriaPrimaControlli = null;
+        registraModifica('resize', {
+            precedente,
+            dimensione: risultato.dimensione,
+            metodo: 'controlli'
+        });
+    }
+
+    return risultato.dimensione;
+}
+
+function ripristinaGeometria() {
+    if (!elementoSelezionato || !gestoreGeometria) {
+        return;
+    }
+
+    const risultato = gestoreGeometria.ripristina();
+    if (!risultato) {
+        return;
+    }
+
+    geometriaPrimaControlli = null;
+    aggiornaControlliGeometria();
+    registraModifica('drag', {
+        ...risultato,
+        ripristino: true
+    }, {
+        esito: 'annullato',
+        messaggio: 'Posizione e dimensione ripristinate.'
+    });
+}
+
 function mostraStatoSalvataggio(messaggio, errore = false) {
     if (!statoSalvataggio) {
         return;
@@ -708,14 +931,14 @@ async function registraErroreModifica(tipoModifica, dettagli, messaggio) {
     }
 }
 
-async function registraModifica(tipo, dettagli) {
+async function registraModifica(tipo, dettagli, opzioni = {}) {
     if (!idSessione || !elementoSelezionato) {
         return;
     }
 
     const selettore = creaSelettore(elementoSelezionato);
     const avvisi = aggiornaAvvisiAccessibilita();
-    const esito = avvisi.length > 0 ? 'parziale' : 'ok';
+    const esito = opzioni.esito || (avvisi.length > 0 ? 'parziale' : 'ok');
     const valore = JSON.stringify({
         elemento: nomeTipo(elementoSelezionato),
         selettore,
@@ -734,9 +957,10 @@ async function registraModifica(tipo, dettagli) {
             esito
         });
         mostraStatoSalvataggio(
-            esito === 'ok'
+            opzioni.messaggio
+            || (esito === 'ok'
                 ? 'Modifica salvata.'
-                : 'Modifica salvata con un avviso di accessibilità.'
+                : 'Modifica salvata con un avviso di accessibilità.')
         );
     } catch (errore) {
         mostraStatoSalvataggio('Modifica applicata, ma non salvata: ' + errore.message, true);
@@ -885,6 +1109,52 @@ function applicaColore(proprieta, input) {
     return valore;
 }
 
+function impedisciTrascinamentoNativo(evento) {
+    evento.preventDefault();
+}
+
+function assicuraInteract(documento) {
+    const finestra = documento.defaultView;
+    if (!finestra) {
+        return Promise.reject(new Error('Finestra di anteprima non disponibile.'));
+    }
+
+    if (typeof finestra.interact === 'function') {
+        return Promise.resolve(finestra.interact);
+    }
+
+    if (promesseInteract.has(documento)) {
+        return promesseInteract.get(documento);
+    }
+
+    const promessa = new Promise((resolve, reject) => {
+        const script = documento.createElement('script');
+        const destinazione = documento.head || documento.body || documento.documentElement;
+        if (!destinazione) {
+            reject(new Error('Pagina di anteprima non pronta.'));
+            return;
+        }
+
+        script.src = new URL('vendor/interact.min.js', window.location.href).href;
+        script.setAttribute('data-editor-interact', 'true');
+        script.addEventListener('load', () => {
+            if (typeof finestra.interact === 'function') {
+                resolve(finestra.interact);
+            } else {
+                reject(new Error('Libreria per spostare gli elementi non caricata.'));
+            }
+        }, { once: true });
+        script.addEventListener('error', () => {
+            reject(new Error('Libreria per spostare gli elementi non disponibile.'));
+        }, { once: true });
+
+        destinazione.appendChild(script);
+    });
+
+    promesseInteract.set(documento, promessa);
+    return promessa;
+}
+
 function preparaAnteprima() {
     let documento = null;
     try {
@@ -906,10 +1176,48 @@ function preparaAnteprima() {
         documento.addEventListener('click', gestisciClick, true);
         documento.addEventListener('mouseover', gestisciMouseOver, true);
         documento.addEventListener('mouseout', gestisciMouseOut, true);
+        documento.addEventListener('dragstart', impedisciTrascinamentoNativo, true);
         documentoCollegato = documento;
     }
 
+    if (gestoreDocumento === documento && gestoreGeometria) {
+        return;
+    }
+
+    const generazione = ++generazioneAnteprima;
+
+    if (gestoreGeometria) {
+        gestoreGeometria.distruggi();
+        gestoreGeometria = null;
+    }
+    gestoreDocumento = null;
+
     deseleziona();
+
+    assicuraInteract(documento)
+        .then((interactApi) => {
+            if (generazione !== generazioneAnteprima || documentoAnteprima !== documento) {
+                return;
+            }
+
+            gestoreGeometria = creaGestoreGeometria({
+                documento,
+                interactApi,
+                onCambiamento: () => aggiornaAvvisiAccessibilita(),
+                onFine: (tipo, risultato) => registraModifica(tipo, risultato),
+                onErrore: (messaggio) => mostraStatoSalvataggio(messaggio, true)
+            });
+            gestoreDocumento = documento;
+            deseleziona();
+        })
+        .catch((errore) => {
+            if (generazione === generazioneAnteprima) {
+                mostraStatoSalvataggio(
+                    'Spostamento e ridimensionamento non disponibili: ' + errore.message,
+                    true
+                );
+            }
+        });
 }
 
 if (iframe && areaEditor) {
@@ -917,6 +1225,47 @@ if (iframe && areaEditor) {
 
     if (pulsanteDeseleziona) {
         pulsanteDeseleziona.addEventListener('click', deseleziona);
+    }
+
+    if (pulsanteSpostaSu) {
+        pulsanteSpostaSu.addEventListener('click', () => spostaConPulsanti(0, -LIMITI_GEOMETRIA.passo));
+    }
+    if (pulsanteSpostaGiu) {
+        pulsanteSpostaGiu.addEventListener('click', () => spostaConPulsanti(0, LIMITI_GEOMETRIA.passo));
+    }
+    if (pulsanteSpostaSinistra) {
+        pulsanteSpostaSinistra.addEventListener('click', () => spostaConPulsanti(-LIMITI_GEOMETRIA.passo, 0));
+    }
+    if (pulsanteSpostaDestra) {
+        pulsanteSpostaDestra.addEventListener('click', () => spostaConPulsanti(LIMITI_GEOMETRIA.passo, 0));
+    }
+    if (pulsanteRipristinaGeometria) {
+        pulsanteRipristinaGeometria.addEventListener('click', ripristinaGeometria);
+    }
+
+    if (controlloLarghezza) {
+        controlloLarghezza.addEventListener('input', () => {
+            if (elementoSelezionato) {
+                applicaDimensioniControlli(false);
+            }
+        });
+        controlloLarghezza.addEventListener('change', () => {
+            if (elementoSelezionato) {
+                applicaDimensioniControlli(true);
+            }
+        });
+    }
+    if (controlloAltezza) {
+        controlloAltezza.addEventListener('input', () => {
+            if (elementoSelezionato) {
+                applicaDimensioniControlli(false);
+            }
+        });
+        controlloAltezza.addEventListener('change', () => {
+            if (elementoSelezionato) {
+                applicaDimensioniControlli(true);
+            }
+        });
     }
 
     if (controlloTesto) {
