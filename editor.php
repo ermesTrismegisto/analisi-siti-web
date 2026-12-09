@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/inc/db.php';
+require_once __DIR__ . '/inc/pagine.php';
 require_once __DIR__ . '/inc/sessioni.php';
 require_once __DIR__ . '/inc/validazione.php';
 
@@ -9,6 +10,7 @@ $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $sessione = null;
 $errore = '';
 $urlIframe = '';
+$dataSalvataggio = null;
 
 if ($id === false || $id === null || $id <= 0) {
     $errore = 'Nessuna sessione selezionata. Torna alla home per iniziare.';
@@ -24,6 +26,11 @@ if ($id === false || $id === null || $id <= 0) {
             $errore = 'L\'URL salvato non è una pagina locale. Torna alla home e usa localhost o 127.0.0.1.';
         } else {
             $urlIframe = url_per_iframe((string) $sessione['url']);
+            $dataSalvataggio = data_pagina_salvata($id);
+            if ($dataSalvataggio !== null) {
+                // Se esiste una copia salvata, si riprende il lavoro da quella.
+                $urlIframe = h(url_pagina_salvata($id));
+            }
         }
     } catch (PDOException $e) {
         error_log('Errore lettura sessione v2: ' . $e->getMessage());
@@ -68,6 +75,37 @@ function h(string $valore): string
             <section class="barra-sessione" aria-label="Dati della sessione">
                 <span><strong>Pseudonimo:</strong> <?= h((string) $sessione['pseudonimo']) ?></span>
                 <span class="url-sessione"><strong>Pagina:</strong> <?= h((string) $sessione['url']) ?></span>
+            </section>
+
+            <section class="barra-salvataggio" id="barra-salvataggio" aria-labelledby="titolo-salvataggio">
+                <div class="testo-salvataggio">
+                    <h2 id="titolo-salvataggio">Salva le modifiche</h2>
+                    <p id="versione-pagina" class="nota">
+                        <?php if ($dataSalvataggio !== null): ?>
+                            Stai modificando la versione salvata il <?= h(date('d/m/Y \a\l\l\e H:i', $dataSalvataggio)) ?>.
+                        <?php else: ?>
+                            Stai modificando la pagina originale. Salva per conservare i cambiamenti.
+                        <?php endif; ?>
+                    </p>
+                    <p id="stato-pagina" class="stato-salvataggio" role="status" aria-live="polite"></p>
+                </div>
+                <div class="azioni-salvataggio">
+                    <button type="button" id="salva-pagina" class="pulsante">Salva pagina</button>
+                    <a
+                        id="apri-pagina-salvata"
+                        class="pulsante pulsante-secondario pulsante-piccolo"
+                        href="<?= $dataSalvataggio !== null ? h(url_pagina_salvata((int) $sessione['id'])) : '#' ?>"
+                        target="_blank"
+                        rel="noopener"
+                        <?= $dataSalvataggio === null ? 'hidden' : '' ?>
+                    >Apri la pagina salvata</a>
+                    <a
+                        class="pulsante pulsante-secondario pulsante-piccolo"
+                        href="<?= url_per_iframe((string) $sessione['url']) ?>"
+                        target="_blank"
+                        rel="noopener"
+                    >Apri l'originale</a>
+                </div>
             </section>
 
             <section class="area-editor" id="editor" data-sessione="<?= (int) $sessione['id'] ?>">

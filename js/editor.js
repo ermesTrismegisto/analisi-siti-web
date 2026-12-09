@@ -1,6 +1,7 @@
 // Selezione e modifiche visuali dentro l'anteprima locale.
-import { salvaEvento } from './api.js';
+import { salvaEvento, salvaPagina } from './api.js';
 import { creaGestoreGeometria, LIMITI_GEOMETRIA } from './dragdrop.js';
+import { serializzaPagina, dimensioneInByte, DIMENSIONE_MASSIMA_PAGINA } from './salva-pagina.js';
 
 const iframe = document.querySelector('#anteprima-pagina');
 const areaEditor = document.querySelector('#editor');
@@ -41,6 +42,10 @@ const avvisiAccessibilita = document.querySelector('#avvisi-accessibilita');
 const avvisoContrasto = document.querySelector('#avviso-contrasto');
 const avvisoTarget = document.querySelector('#avviso-target');
 const statoSalvataggio = document.querySelector('#stato-salvataggio');
+const pulsanteSalvaPagina = document.querySelector('#salva-pagina');
+const statoPagina = document.querySelector('#stato-pagina');
+const versionePagina = document.querySelector('#versione-pagina');
+const linkPaginaSalvata = document.querySelector('#apri-pagina-salvata');
 
 const SELEZIONI_BLOCCO = [
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'img', 'svg', 'button', 'a',
@@ -79,6 +84,10 @@ const promesseInteract = new WeakMap();
 let avvisiCorrenti = [];
 let testoIniziale = '';
 let timerStato = null;
+let modificheNonSalvate = false;
+// Con frecce o rotellina un cursore cambia molte volte: si registra un solo evento a fine regolazione.
+const RITARDO_REGOLAZIONE = 800;
+let regolazioneInAttesa = null;
 
 const idSessione = areaEditor ? Number(areaEditor.dataset.sessione) : 0;
 
@@ -296,7 +305,8 @@ function coloreSfondoEffettivo(elemento) {
 }
 
 function coloreInHex(valore) {
-    const colore = parseColore(valore);
+    // Accetta sia una stringa CSS sia un colore già calcolato [r, g, b].
+    const colore = Array.isArray(valore) ? [...valore.slice(0, 3), 1] : parseColore(valore);
     if (!colore) {
         return '#000000';
     }
@@ -439,6 +449,7 @@ function pulisciHover() {
 }
 
 function pulisciSelezione() {
+    registraRegolazioneInAttesa();
     if (gestoreGeometria) {
         gestoreGeometria.deseleziona();
     }
@@ -809,6 +820,10 @@ function spostaConPulsanti(dx, dy) {
     if (!risultato) {
         return;
     }
+    if (risultato.bloccato) {
+        mostraStatoSalvataggio('L\'elemento è già al bordo della pagina: non può andare oltre.');
+        return;
+    }
 
     aggiornaControlliGeometria();
     registraModifica('drag', risultato);
@@ -852,15 +867,55 @@ function applicaDimensioniControlli(salva) {
         const precedente = geometriaPrimaControlli
             ? geometriaPrimaControlli.dimensione
             : risultato.precedente;
-        geometriaPrimaControlli = null;
-        registraModifica('resize', {
-            precedente,
-            dimensione: risultato.dimensione,
-            metodo: 'controlli'
+        programmaRegolazione('resize', () => {
+            geometriaPrimaControlli = null;
+            registraModifica('resize', {
+                precedente,
+                dimensione: gestoreGeometria ? gestoreGeometria.geometria().dimensione : risultato.dimensione,
+                metodo: 'controlli'
+            });
         });
     }
 
     return risultato.dimensione;
+}
+
+function nomeContenitore(contenitore) {
+    if (!contenitore || tagDi(contenitore) === 'body') {
+        return 'pagina';
+    }
+
+    // Il nome viene dall'etichetta o dal titolo del contenitore, o di uno dei suoi genitori vicini.
+    let nodo = contenitore;
+    for (let livello = 0; livello < 3 && nodo && tagDi(nodo) !== 'body'; livello++) {
+        const titolo = nodo.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > legend, :scope > figcaption');
+        const nome = testoBreve(nodo.getAttribute('aria-label') || (titolo ? titolo.textContent : ''), 40);
+        if (nome !== '') {
+            return nome;
+        }
+        nodo = nodo.parentElement;
+    }
+
+    return nomeTipo(contenitore);
+}
+
+function registraModificaGeometria(tipo, risultato, spostamento = null) {
+    if (!spostamento) {
+        registraModifica(tipo, risultato);
+        return;
+    }
+
+    // L'elemento è stato messo in un altro contenitore: il selettore cambia, quindi si aggiorna il pannello.
+    if (elementoSelezionato) {
+        mostraDettaglio(elementoSelezionato);
+    }
+    registraModifica(tipo, {
+        ...risultato,
+        contenitore_precedente: creaSelettore(spostamento.precedente),
+        contenitore: creaSelettore(spostamento.nuovo)
+    }, {
+        messaggio: 'Elemento spostato in: ' + nomeContenitore(spostamento.nuovo) + '.'
+    });
 }
 
 function ripristinaGeometria() {
@@ -941,6 +996,11 @@ async function registraModifica(tipo, dettagli, opzioni = {}) {
         return;
     }
 
+    // Una regolazione ancora in attesa va registrata prima, per mantenere l'ordine delle azioni.
+    registraRegolazioneInAttesa();
+
+    segnaModificheNonSalvate();
+
     const selettore = creaSelettore(elementoSelezionato);
     const avvisi = aggiornaAvvisiAccessibilita();
     const esito = opzioni.esito || (avvisi.length > 0 ? 'parziale' : 'ok');
@@ -971,6 +1031,121 @@ async function registraModifica(tipo, dettagli, opzioni = {}) {
     } catch (errore) {
         mostraStatoSalvataggio('Modifica applicata, ma non salvata: ' + errore.message, true);
     }
+}
+
+function mostraStatoPagina(messaggio, errore = false) {
+    if (!statoPagina) {
+        return;
+    }
+
+    statoPagina.textContent = messaggio;
+    statoPagina.classList.toggle('stato-errore', errore);
+}
+
+function segnaModificheNonSalvate() {
+    modificheNonSalvate = true;
+    mostraStatoPagina('Ci sono modifiche non ancora salvate nella pagina.');
+}
+
+function oraBreve(data) {
+    return data.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+
+function mostraPaginaSalvata(url) {
+    if (linkPaginaSalvata) {
+        linkPaginaSalvata.href = url;
+        linkPaginaSalvata.hidden = false;
+    }
+    if (versionePagina) {
+        versionePagina.textContent = 'Stai modificando la versione salvata alle ' + oraBreve(new Date()) + '.';
+    }
+
+    // L'anteprima ricarica la copia salvata: lo studente vede esattamente cosa è stato conservato.
+    if (iframe) {
+        iframe.src = url;
+    }
+}
+
+async function salvaPaginaCorrente() {
+    if (!idSessione || !documentoAnteprima) {
+        mostraStatoPagina('L\'anteprima non è pronta: attendi il caricamento della pagina.', true);
+        return;
+    }
+
+    deseleziona();
+
+    let html;
+    try {
+        html = serializzaPagina(documentoAnteprima);
+    } catch (errore) {
+        mostraStatoPagina('Pagina non salvata: ' + errore.message, true);
+        return;
+    }
+
+    if (dimensioneInByte(html) > DIMENSIONE_MASSIMA_PAGINA) {
+        mostraStatoPagina('Pagina non salvata: è troppo grande (massimo 2 MB).', true);
+        return;
+    }
+
+    if (pulsanteSalvaPagina) {
+        pulsanteSalvaPagina.disabled = true;
+    }
+    mostraStatoPagina('Salvataggio della pagina...');
+
+    try {
+        const risultato = await salvaPagina(idSessione, html);
+        modificheNonSalvate = false;
+        notificaEventoSalvato();
+        mostraStatoPagina('Pagina salvata alle ' + oraBreve(new Date()) + '. Nell\'anteprima vedi la versione salvata.');
+        mostraPaginaSalvata(risultato.url);
+    } catch (errore) {
+        mostraStatoPagina('Pagina non salvata: ' + errore.message, true);
+    } finally {
+        if (pulsanteSalvaPagina) {
+            pulsanteSalvaPagina.disabled = false;
+        }
+    }
+}
+
+function programmaRegolazione(chiave, registra) {
+    if (!elementoSelezionato) {
+        return;
+    }
+
+    if (regolazioneInAttesa && regolazioneInAttesa.chiave !== chiave) {
+        registraRegolazioneInAttesa();
+    }
+    if (regolazioneInAttesa) {
+        clearTimeout(regolazioneInAttesa.timer);
+    }
+
+    segnaModificheNonSalvate();
+    regolazioneInAttesa = {
+        chiave,
+        registra,
+        timer: setTimeout(registraRegolazioneInAttesa, RITARDO_REGOLAZIONE)
+    };
+}
+
+function registraRegolazioneInAttesa() {
+    if (!regolazioneInAttesa) {
+        return;
+    }
+
+    const { registra, timer } = regolazioneInAttesa;
+    clearTimeout(timer);
+    regolazioneInAttesa = null;
+    registra();
+}
+
+function avvisaUscitaSenzaSalvare(evento) {
+    registraRegolazioneInAttesa();
+    if (!modificheNonSalvate) {
+        return;
+    }
+
+    evento.preventDefault();
+    evento.returnValue = '';
 }
 
 function testoValido(valore) {
@@ -1210,11 +1385,17 @@ function preparaAnteprima() {
                 documento,
                 interactApi,
                 onCambiamento: () => aggiornaAvvisiAccessibilita(),
-                onFine: (tipo, risultato) => registraModifica(tipo, risultato),
+                onFine: (tipo, risultato, spostamento) => registraModificaGeometria(tipo, risultato, spostamento),
                 onErrore: (messaggio) => mostraStatoSalvataggio(messaggio, true)
             });
             gestoreDocumento = documento;
-            deseleziona();
+            // Se lo studente ha già selezionato un elemento durante il caricamento, la selezione resta.
+            if (elementoSelezionato && elementoSelezionato.isConnected) {
+                gestoreGeometria.seleziona(elementoSelezionato);
+                aggiornaControlliGeometria();
+            } else {
+                deseleziona();
+            }
         })
         .catch((errore) => {
             if (generazione === generazioneAnteprima) {
@@ -1232,6 +1413,11 @@ if (iframe && areaEditor) {
     if (pulsanteDeseleziona) {
         pulsanteDeseleziona.addEventListener('click', deseleziona);
     }
+
+    if (pulsanteSalvaPagina) {
+        pulsanteSalvaPagina.addEventListener('click', salvaPaginaCorrente);
+    }
+    window.addEventListener('beforeunload', avvisaUscitaSenzaSalvare);
 
     if (pulsanteSpostaSu) {
         pulsanteSpostaSu.addEventListener('click', () => spostaConPulsanti(0, -LIMITI_GEOMETRIA.passo));
@@ -1307,7 +1493,12 @@ if (iframe && areaEditor) {
             }
             const valore = applicaDimensioneTesto();
             if (valore !== null) {
-                registraModifica('modifica_dimensione', { proprieta: 'testo', dimensione: valore });
+                programmaRegolazione('dimensione-testo', () => {
+                    registraModifica('modifica_dimensione', {
+                        proprieta: 'testo',
+                        dimensione: Number(controlloDimensione.value)
+                    });
+                });
             }
         });
     }
@@ -1358,7 +1549,12 @@ if (iframe && areaEditor) {
             }
             const valore = applicaDimensioneBottone();
             if (valore !== null) {
-                registraModifica('modifica_dimensione', { proprieta: 'bottone', dimensione: valore });
+                programmaRegolazione('dimensione-bottone', () => {
+                    registraModifica('modifica_dimensione', {
+                        proprieta: 'bottone',
+                        dimensione: Number(controlloDimensioneBottone.value)
+                    });
+                });
             }
         });
     }

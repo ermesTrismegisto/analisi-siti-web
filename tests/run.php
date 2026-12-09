@@ -120,7 +120,7 @@ function trova_porta_libera(): int
     return (int) substr($nome, (int) strrpos($nome, ':') + 1);
 }
 
-function avvia_server_test(string $radice, string $nomeDb): array
+function avvia_server_test(string $radice, string $nomeDb, array $ambienteExtra = []): array
 {
     $porta = trova_porta_libera();
     $log = tempnam(sys_get_temp_dir(), 'api-test-');
@@ -139,6 +139,9 @@ function avvia_server_test(string $radice, string $nomeDb): array
     }
     $ambiente['ANALISI_DB_NAME'] = $nomeDb;
     $ambiente['ANALISI_DB_NAME_TEST'] = $nomeDb;
+    foreach ($ambienteExtra as $nome => $valore) {
+        $ambiente[$nome] = $valore;
+    }
 
     $processo = proc_open(
         [PHP_BINARY, '-S', '127.0.0.1:' . $porta, '-t', $radice],
@@ -238,6 +241,23 @@ function richiesta_api(
     ];
 }
 
+function elimina_cartella(string $cartella): void
+{
+    if (!is_dir($cartella)) {
+        return;
+    }
+
+    foreach (scandir($cartella) ?: [] as $voce) {
+        if ($voce === '.' || $voce === '..') {
+            continue;
+        }
+        $percorsoVoce = $cartella . DIRECTORY_SEPARATOR . $voce;
+        is_dir($percorsoVoce) ? elimina_cartella($percorsoVoce) : @unlink($percorsoVoce);
+    }
+
+    @rmdir($cartella);
+}
+
 function risposta_senza_errori_php(array $risposta): bool
 {
     $corpo = (string) ($risposta['corpo'] ?? '');
@@ -263,6 +283,12 @@ $fileRichiesti = [
     'api/evento.php',
     'api/metriche.php',
     'api/export.php',
+    'api/salva-pagina.php',
+    'inc/pagine.php',
+    'pagina-salvata.php',
+    'pagine-salvate/.gitkeep',
+    'pagine-salvate/.htaccess',
+    'js/salva-pagina.js',
     'report/.gitkeep',
     'pagine-prova/demo-agente.html',
     'docs/demo-ego-lite.md',
@@ -317,6 +343,31 @@ verifica('CSS: variabili e layout moderno', str_contains($css, ':root') && str_c
 verifica('CSS: adattamento mobile', str_contains($css, '@media (max-width: 420px)') && str_contains($css, '@media (max-width: 800px)'));
 verifica('CSS: evidenzia selezione e hover', str_contains($css, '[hidden]') && str_contains($css, '.selezione-dettaglio') && str_contains($css, '.pulsante-piccolo'));
 verifica('JS: modulo ES', str_contains($appJs, 'export function') && str_contains($appJs, 'DOMContentLoaded'));
+verifica(
+    'JS editor: pulsante Salva pagina collegato',
+    str_contains($jsEditor, 'salvaPaginaCorrente')
+    && str_contains($jsEditor, 'serializzaPagina(documentoAnteprima)')
+    && str_contains($jsEditor, "addEventListener('beforeunload'")
+);
+verifica('JS api: funzione salvaPagina', str_contains($jsApi, 'export async function salvaPagina') && str_contains($jsApi, 'api/salva-pagina.php'));
+$jsSalvaPagina = (string) file_get_contents(percorso($radice, 'js/salva-pagina.js'));
+verifica(
+    'JS salva pagina: rimuove le tracce dell editor',
+    str_contains($jsSalvaPagina, '#stile-editor-v2')
+    && str_contains($jsSalvaPagina, '[data-editor-maniglia]')
+    && str_contains($jsSalvaPagina, 'data-editor-selezionato')
+    && str_contains($jsSalvaPagina, 'export function serializzaPagina')
+);
+verifica(
+    'JS salva pagina: toglie gli attributi style vuoti',
+    str_contains($jsSalvaPagina, "querySelectorAll('[style=\"\"]')")
+    && str_contains($jsSalvaPagina, "removeAttribute('style')")
+);
+verifica(
+    'JS editor: la selezione fatta durante il caricamento resta',
+    str_contains($jsEditor, 'gestoreGeometria.seleziona(elementoSelezionato)')
+);
+verifica('CSS: barra di salvataggio', str_contains($css, '.barra-salvataggio') && str_contains($css, '.azioni-salvataggio'));
 verifica('JS editor: selezione nell iframe', str_contains($jsEditor, 'contentDocument') && str_contains($jsEditor, 'data-editor-selezionato') && str_contains($jsEditor, "addEventListener('click'"));
 verifica('JS editor: hover e deselezione', str_contains($jsEditor, 'editor-v2-hover') && str_contains($jsEditor, 'function deseleziona'));
 verifica('JS editor: stile iniettato nell anteprima', str_contains($jsEditor, 'outline: 3px solid #f59e0b'));
@@ -388,6 +439,46 @@ verifica(
     && str_contains($jsDragDrop, 'minimo: 44')
     && str_contains($jsDragDrop, 'data-editor-maniglia')
     && str_contains($jsEditor, 'touch-action: none')
+);
+verifica(
+    'JS drag and drop: rilascio in un altro contenitore sposta davvero l elemento',
+    str_contains($jsDragDrop, 'function destinazioneNelPunto')
+    && str_contains($jsDragDrop, 'documento.elementFromPoint(x, y)')
+    && str_contains($jsDragDrop, 'function spostaInContenitore')
+    && str_contains($jsDragDrop, 'destinazione.contenitore.insertBefore(elemento, prima)')
+    && str_contains($jsDragDrop, "elemento.style.left = '';")
+    && str_contains($jsDragDrop, "onFine('drag', risultato, spostamento)")
+    && str_contains($jsEditor, 'function registraModificaGeometria')
+    && str_contains($jsEditor, 'contenitore_precedente: creaSelettore(spostamento.precedente)')
+);
+verifica(
+    'JS drag and drop: ripristino riporta l elemento nel contenitore originale',
+    str_contains($jsDragDrop, 'luogoOriginale = { contenitore: elemento.parentElement, successivo: elemento.nextSibling }')
+    && str_contains($jsDragDrop, 'luogoOriginale.contenitore.insertBefore(elemento, successivo)')
+);
+verifica(
+    'JS drag and drop: elemento e maniglia restano dentro la pagina',
+    str_contains($jsDragDrop, 'function limitaPosizione')
+    && str_contains($jsDragDrop, 'posizione = limitaPosizione(nuovaPosizione)')
+    && str_contains($jsDragDrop, 'Math.max(0, larghezzaVista - 44)')
+    && str_contains($jsDragDrop, 'return { bloccato: true }')
+    && str_contains($jsEditor, 'risultato.bloccato')
+    && str_contains($jsEditor, 'già al bordo della pagina')
+);
+verifica(
+    'JS editor: un solo evento per regolazione dei cursori',
+    str_contains($jsEditor, 'const RITARDO_REGOLAZIONE = 800')
+    && str_contains($jsEditor, 'function programmaRegolazione')
+    && str_contains($jsEditor, 'function registraRegolazioneInAttesa')
+    && str_contains($jsEditor, "programmaRegolazione('dimensione-testo'")
+    && str_contains($jsEditor, "programmaRegolazione('dimensione-bottone'")
+    && str_contains($jsEditor, "programmaRegolazione('resize'")
+    && !str_contains($jsEditor, "registraModifica('modifica_dimensione', { proprieta: 'testo', dimensione: valore })")
+);
+verifica(
+    'JS editor: colore di sfondo calcolato non diventa nero',
+    str_contains($jsEditor, 'Array.isArray(valore) ? [...valore.slice(0, 3), 1] : parseColore(valore)')
+    && str_contains($jsEditor, 'coloreInHex(coloreSfondoEffettivo(elemento))')
 );
 verifica(
     'JS editor: carica interact nella pagina di anteprima',
@@ -500,6 +591,7 @@ require_once percorso($radice, 'inc/sessioni.php');
 require_once percorso($radice, 'inc/eventi.php');
 require_once percorso($radice, 'inc/metriche.php');
 require_once percorso($radice, 'inc/export.php');
+require_once percorso($radice, 'inc/pagine.php');
 
 verifica('Esiste valida_url_locale', function_exists('valida_url_locale'));
 verifica('Esiste crea_sessione', function_exists('crea_sessione'));
@@ -555,6 +647,114 @@ foreach ($casiUrl as [$url, $atteso]) {
         valida_url_locale($url) === $atteso
     );
 }
+
+// Passo 8: salvataggio della pagina modificata (copia per sessione, originale intatto).
+$cartellaPagineTest = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'analisi-pagine-' . bin2hex(random_bytes(4));
+putenv('ANALISI_PAGINE_SALVATE=' . $cartellaPagineTest);
+
+verifica('Pagine salvate: cartella configurabile per i test', cartella_pagine_salvate() === $cartellaPagineTest);
+verifica('Pagine salvate: nome file sicuro', basename(percorso_pagina_salvata(7)) === 'sessione-7.html');
+$idNonValidoRifiutato = false;
+try {
+    percorso_pagina_salvata(0);
+} catch (InvalidArgumentException $e) {
+    $idNonValidoRifiutato = true;
+}
+verifica('Pagine salvate: id non valido rifiutato', $idNonValidoRifiutato);
+verifica('Pagine salvate: tipo evento salva_pagina previsto', in_array('salva_pagina', tipi_evento_validi(), true));
+
+$casiRisorsa = [
+    ['base.js', true],
+    ['../js/prova.js', true],
+    ['http://localhost/analisi-siti-web/pagine-prova/lenta.js', true],
+    ['https://cdn.example.com/x.js', false],
+    ['//cdn.example.com/x.js', false],
+    ['javascript:alert(1)', false],
+    ["java\tscript:alert(1)", false],
+    ['data:text/javascript,alert(1)', false],
+    ['', false],
+];
+foreach ($casiRisorsa as [$valoreRisorsa, $attesoRisorsa]) {
+    verifica(
+        'url_risorsa_sicura(' . var_export($valoreRisorsa, true) . ') = ' . ($attesoRisorsa ? 'true' : 'false'),
+        url_risorsa_sicura($valoreRisorsa) === $attesoRisorsa
+    );
+}
+
+$urlBasePagina = 'http://localhost/analisi-siti-web/pagine-prova/base.html';
+$htmlModificato = '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Prova</title>'
+    . '<base href="https://example.com/">'
+    . '<link rel="stylesheet" href="base.css">'
+    . '<style id="stile-editor-v2">[data-editor-selezionato]{outline:3px solid}</style>'
+    . '<script src="http://localhost/analisi-siti-web/vendor/interact.min.js" data-editor-interact="true"></script>'
+    . '<script src="lenta.js"></script>'
+    . '<script src="https://cdn.example.com/spia.js"></script>'
+    . '<script>alert("inline")</script>'
+    . '<meta http-equiv="refresh" content="0;url=https://example.com">'
+    . '</head><body>'
+    . '<h1 style="color: #000000; font-size: 32px;" class="titolo editor-v2-hover" data-editor-selezionato="true">Perché è così</h1>'
+    . '<img src="immagine-prova.svg" alt="Prova" style="position: relative; left: 70px; top: 35px;" onerror="alert(1)">'
+    . '<a href="javascript:alert(1)" class="editor-v2-hover">Link</a>'
+    . '<iframe srcdoc="<script>alert(1)</script>" src="https://example.com"></iframe>'
+    . '<object data="x.swf"></object>'
+    . '<div class="editor-v2-maniglia" data-editor-maniglia="true"></div>'
+    . '</body></html>';
+$htmlPulito = pulisci_html_pagina($htmlModificato, $urlBasePagina);
+
+verifica('Pulizia pagina: inizia con doctype', str_starts_with($htmlPulito, "<!DOCTYPE html>\n"));
+verifica('Pulizia pagina: base verso la pagina originale', str_contains($htmlPulito, '<base href="' . $urlBasePagina . '">'));
+verifica('Pulizia pagina: una sola base e nessuna base esterna', substr_count($htmlPulito, '<base') === 1 && !str_contains($htmlPulito, 'https://example.com/"'));
+verifica('Pulizia pagina: charset UTF-8', str_contains($htmlPulito, '<meta charset="utf-8">'));
+verifica('Pulizia pagina: accenti conservati', str_contains($htmlPulito, 'Perché è così'));
+verifica('Pulizia pagina: modifiche di stile conservate', str_contains($htmlPulito, 'font-size: 32px') && str_contains($htmlPulito, 'left: 70px'));
+verifica('Pulizia pagina: CSS e script locali conservati', str_contains($htmlPulito, 'href="base.css"') && str_contains($htmlPulito, 'src="lenta.js"'));
+verifica('Pulizia pagina: classi proprie conservate', str_contains($htmlPulito, 'class="titolo"'));
+verifica(
+    'Pulizia pagina: nessuna traccia dell editor',
+    !str_contains($htmlPulito, 'stile-editor-v2')
+    && !str_contains($htmlPulito, 'data-editor-')
+    && !str_contains($htmlPulito, 'editor-v2-')
+    && !str_contains($htmlPulito, 'interact.min.js')
+);
+verifica(
+    'Pulizia pagina: script inline ed esterni rimossi',
+    !str_contains($htmlPulito, 'alert("inline")') && !str_contains($htmlPulito, 'cdn.example.com')
+);
+verifica(
+    'Pulizia pagina: gestori evento e javascript rimossi',
+    !str_contains($htmlPulito, 'onerror') && !str_contains(strtolower($htmlPulito), 'javascript:')
+);
+verifica(
+    'Pulizia pagina: iframe esterni, object e refresh rimossi',
+    !str_contains($htmlPulito, '<iframe') && !str_contains($htmlPulito, 'srcdoc') && !str_contains($htmlPulito, '<object') && !str_contains($htmlPulito, 'http-equiv')
+);
+verifica('Pulizia pagina: risalvare non duplica la base', substr_count(pulisci_html_pagina($htmlPulito, $urlBasePagina), '<base') === 1);
+
+$baseEsternaRifiutata = false;
+try {
+    pulisci_html_pagina($htmlModificato, 'https://example.com/pagina.html');
+} catch (InvalidArgumentException $e) {
+    $baseEsternaRifiutata = true;
+}
+verifica('Pulizia pagina: URL originale esterno rifiutato', $baseEsternaRifiutata);
+
+$byteSalvati = salva_pagina_sessione(7, $htmlPulito);
+verifica('Salvataggio pagina: file scritto', $byteSalvati === strlen($htmlPulito) && pagina_salvata_esiste(7));
+verifica('Salvataggio pagina: contenuto identico', file_get_contents(percorso_pagina_salvata(7)) === $htmlPulito);
+salva_pagina_sessione(7, str_replace('Perché', 'Ecco perché', $htmlPulito));
+verifica('Salvataggio pagina: nuovo salvataggio sostituisce il file', str_contains((string) file_get_contents(percorso_pagina_salvata(7)), 'Ecco perché'));
+verifica('Salvataggio pagina: nessun file temporaneo residuo', !is_file(percorso_pagina_salvata(7) . '.tmp'));
+verifica('Salvataggio pagina: URL con versione', str_starts_with(url_pagina_salvata(7), 'pagina-salvata.php?id=7&v='));
+verifica('Salvataggio pagina: sessione senza copia', !pagina_salvata_esiste(8) && data_pagina_salvata(8) === null);
+
+$metricheSoloSalvataggio = calcola_metriche(
+    ['id' => 1, 'pseudonimo' => 'CoppiaA', 'url' => $urlBasePagina, 'creato_il' => '2026-12-09 10:00:00'],
+    [['tipo' => 'salva_pagina', 'target' => 'pagina', 'valore' => '{}', 'esito' => 'ok', 'ora' => '2026-12-09 10:01:00']]
+);
+verifica(
+    'Metriche: il salvataggio non conta come modifica',
+    ($metricheSoloSalvataggio['parametri']['efficacia']['stato'] ?? '') === 'nessun_dato'
+);
 
 try {
     $pdoTest = prepara_database_test($radice);
@@ -911,7 +1111,7 @@ try {
     $serverApi = null;
 
     try {
-        $serverApi = avvia_server_test($radice, $nomeDbTest);
+        $serverApi = avvia_server_test($radice, $nomeDbTest, ['ANALISI_PAGINE_SALVATE' => $cartellaPagineTest]);
         $portaApi = (int) $serverApi['porta'];
         verifica('Server API di test avviato', $portaApi > 0);
 
@@ -1269,6 +1469,70 @@ try {
         verifica('Editor sessione inesistente: status 404', $risposta['stato'] === 404);
         verifica('Editor sessione inesistente: messaggio', str_contains($risposta['corpo'], 'Sessione non trovata'));
         verifica('Editor sessione inesistente: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        // Passo 8: salvataggio della pagina dall'editor.
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
+        verifica('Editor: pulsante Salva pagina presente', str_contains($risposta['corpo'], 'id="salva-pagina"') && str_contains($risposta['corpo'], 'id="stato-pagina"'));
+        verifica('Editor senza salvataggio: anteprima della pagina originale', str_contains($risposta['corpo'], 'src="' . $urlLocale . '"'));
+        verifica('Editor senza salvataggio: link alla copia nascosto', preg_match('/id="apri-pagina-salvata"[^>]*hidden/s', $risposta['corpo']) === 1);
+
+        $htmlDaSalvare = '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Base</title></head><body>'
+            . '<h1 style="font-size: 30px; color: #111111;">Titolo più leggibile</h1>'
+            . '<button onclick="alert(1)">Invia</button><script>alert(2)</script></body></html>';
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', [
+            'sessione_id' => $idSessione,
+            'html' => $htmlDaSalvare,
+        ]);
+        $jsonPagina = $risposta['json'];
+        verifica('API salva pagina: status 201', $risposta['stato'] === 201);
+        verifica('API salva pagina: risposta ok', is_array($jsonPagina) && ($jsonPagina['ok'] ?? false) === true);
+        verifica('API salva pagina: file per sessione', ($jsonPagina['file'] ?? '') === 'sessione-' . $idSessione . '.html');
+        verifica('API salva pagina: URL della copia', str_starts_with((string) ($jsonPagina['url'] ?? ''), 'pagina-salvata.php?id=' . $idSessione . '&v='));
+        verifica('API salva pagina: nessun errore PHP', risposta_senza_errori_php($risposta));
+        $fileSalvato = $cartellaPagineTest . DIRECTORY_SEPARATOR . 'sessione-' . $idSessione . '.html';
+        $contenutoSalvato = is_file($fileSalvato) ? (string) file_get_contents($fileSalvato) : '';
+        verifica('API salva pagina: file scritto e ripulito', str_contains($contenutoSalvato, 'Titolo più leggibile') && !str_contains($contenutoSalvato, 'alert('));
+
+        $eventiSalvataggio = $pdoTest->prepare('SELECT COUNT(*) FROM eventi WHERE sessione_id = :id AND tipo = :tipo AND esito = :esito');
+        $eventiSalvataggio->execute([':id' => $idSessione, ':tipo' => 'salva_pagina', ':esito' => 'ok']);
+        verifica('API salva pagina: evento salva_pagina registrato', (int) $eventiSalvataggio->fetchColumn() === 1);
+
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idSessione);
+        $intestazioniPagina = strtoupper(implode("\n", $risposta['intestazioni']));
+        verifica('Pagina salvata: status 200', $risposta['stato'] === 200);
+        verifica('Pagina salvata: HTML UTF-8', str_contains($intestazioniPagina, 'CONTENT-TYPE: TEXT/HTML; CHARSET=UTF-8'));
+        verifica('Pagina salvata: mostra le modifiche', str_contains($risposta['corpo'], 'font-size: 30px') && str_contains($risposta['corpo'], 'Titolo più leggibile'));
+        verifica('Pagina salvata: risorse dalla pagina originale', str_contains($risposta['corpo'], '<base href="' . $urlLocale . '">'));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
+        verifica('Editor con salvataggio: anteprima della copia salvata', str_contains($risposta['corpo'], 'src="pagina-salvata.php?id=' . $idSessione . '&amp;v='));
+        verifica('Editor con salvataggio: messaggio versione salvata', str_contains($risposta['corpo'], 'Stai modificando la versione salvata'));
+        verifica('Editor con salvataggio: link alla copia visibile', preg_match('/id="apri-pagina-salvata"[^>]*hidden/s', $risposta['corpo']) === 0);
+        verifica('Editor con salvataggio: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idApi);
+        verifica('Pagina salvata assente: status 404', $risposta['stato'] === 404 && str_contains($risposta['corpo'], 'non ha ancora una pagina salvata'));
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=abc');
+        verifica('Pagina salvata id non valido: status 422', $risposta['stato'] === 422);
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=../../inc/config');
+        verifica('Pagina salvata: percorso manipolato rifiutato', $risposta['stato'] === 422 && !str_contains($risposta['corpo'], 'ANALISI_DB'));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => $idSessione]);
+        verifica('API salva pagina senza HTML: status 422', $risposta['stato'] === 422 && str_contains((string) ($risposta['json']['errore'] ?? ''), 'Non è arrivata'));
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => $idSessione, 'html' => 'solo testo']);
+        verifica('API salva pagina non HTML: status 422', $risposta['stato'] === 422);
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', [
+            'sessione_id' => $idSessione,
+            'html' => '<html><body>' . str_repeat('a', PAGINA_DIMENSIONE_MASSIMA) . '</body></html>',
+        ]);
+        verifica('API salva pagina troppo grande: status 422', $risposta['stato'] === 422 && str_contains((string) ($risposta['json']['errore'] ?? ''), '2 MB'));
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => 999999, 'html' => $htmlDaSalvare]);
+        verifica('API salva pagina sessione inesistente: status 404', $risposta['stato'] === 404);
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => $idEsterno, 'html' => $htmlDaSalvare]);
+        verifica('API salva pagina URL esterno: status 422', $risposta['stato'] === 422 && !is_file($cartellaPagineTest . DIRECTORY_SEPARATOR . 'sessione-' . $idEsterno . '.html'));
+        $risposta = richiesta_api($portaApi, 'GET', '/api/salva-pagina.php');
+        verifica('API salva pagina: metodo GET rifiutato', $risposta['stato'] === 405);
+        verifica('API salva pagina: errori senza warning PHP', risposta_senza_errori_php($risposta));
     } finally {
         if ($serverApi !== null) {
             ferma_server_test($serverApi);
@@ -1279,6 +1543,9 @@ try {
     $pdoTest->exec('DELETE FROM sessioni');
 } catch (Throwable $e) {
     verifica('Test database e salvataggio: ' . $e->getMessage(), false);
+} finally {
+    elimina_cartella($cartellaPagineTest);
+    putenv('ANALISI_PAGINE_SALVATE');
 }
 
 echo "\n{$totale} verifiche, {$fallimenti} fallite.\n";

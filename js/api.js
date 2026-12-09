@@ -36,3 +36,7 @@ export async function creaSessione(pseudonimo, url) {
 export async function salvaEvento(evento) {
     return inviaJson('api/evento.php', evento);
 }
+
+export async function salvaPagina(sessioneId, html) {
+    return inviaJson('api/salva-pagina.php', { sessione_id: sessioneId, html });
+}

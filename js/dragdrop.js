@@ -15,6 +15,18 @@ function limita(valore, minimo, massimo) {
     return Math.min(massimo, Math.max(minimo, valore));
 }
 
+// Contenitori in cui si può rilasciare un elemento trascinato.
+const CONTENITORI = [
+    'div', 'section', 'article', 'main', 'aside', 'header', 'footer', 'nav',
+    'figure', 'form', 'li', 'td', 'th', 'blockquote', 'fieldset', 'body'
+];
+
+const IGNORATI_NEL_RILASCIO = ['script', 'style', 'template'];
+
+function eContenitore(nodo) {
+    return Boolean(nodo) && nodo.nodeType === 1 && CONTENITORI.includes(nodo.tagName.toLowerCase());
+}
+
 function stileGeometria(elemento) {
     return {
         position: elemento.style.position,
@@ -86,6 +98,7 @@ export function creaGestoreGeometria({
     let trascinamento = null;
     let ridimensionamento = null;
     let posizione = { left: 0, top: 0 };
+    let luogoOriginale = null;
 
     function geometria() {
         if (!elemento || !elemento.isConnected) {
@@ -125,9 +138,30 @@ export function creaGestoreGeometria({
             return;
         }
 
+        // La maniglia resta sempre dentro l'area visibile, anche se l'elemento è largo quanto la pagina.
+        const larghezzaVista = documento.documentElement.clientWidth || finestra.innerWidth;
+        const altezzaVista = documento.documentElement.clientHeight || finestra.innerHeight;
         maniglia.hidden = false;
-        maniglia.style.left = Math.round(rettangolo.right - 22) + 'px';
-        maniglia.style.top = Math.round(rettangolo.bottom - 22) + 'px';
+        maniglia.style.left = Math.round(limita(rettangolo.right - 22, 0, Math.max(0, larghezzaVista - 44))) + 'px';
+        maniglia.style.top = Math.round(limita(rettangolo.bottom - 22, 0, Math.max(0, altezzaVista - 44))) + 'px';
+    }
+
+    // Impedisce di portare l'elemento oltre i bordi della pagina (niente scorrimento orizzontale).
+    function limitaPosizione(nuovaPosizione) {
+        const rettangolo = elemento.getBoundingClientRect();
+        const attuale = posizioneDaStile();
+        const larghezzaPagina = documento.documentElement.clientWidth || finestra.innerWidth;
+        const sinistraPagina = rettangolo.left - attuale.left;
+        const altoPagina = rettangolo.top + finestra.scrollY - attuale.top;
+
+        let left = nuovaPosizione.left;
+        const minimoLeft = -sinistraPagina;
+        const massimoLeft = larghezzaPagina - rettangolo.width - sinistraPagina;
+        left = massimoLeft < minimoLeft ? attuale.left : limita(left, minimoLeft, massimoLeft);
+
+        const top = Math.max(nuovaPosizione.top, -altoPagina);
+
+        return { left: Math.round(left), top: Math.round(top) };
     }
 
     function posizioneDaStile() {
@@ -147,10 +181,7 @@ export function creaGestoreGeometria({
             elemento.style.position = 'relative';
         }
 
-        posizione = {
-            left: Math.round(nuovaPosizione.left),
-            top: Math.round(nuovaPosizione.top)
-        };
+        posizione = limitaPosizione(nuovaPosizione);
 
         elemento.style.left = posizione.left + 'px';
         elemento.style.top = posizione.top + 'px';
@@ -228,24 +259,124 @@ export function creaGestoreGeometria({
         trascinamento.left += dx;
         trascinamento.top += dy;
         impostaPosizione({ left: trascinamento.left, top: trascinamento.top });
+        if (Number.isFinite(evento.clientX) && Number.isFinite(evento.clientY)) {
+            trascinamento.puntatore = { x: evento.clientX, y: evento.clientY };
+        }
         onCambiamento(geometria());
     }
 
-    function fineTrascinamento() {
+    // Primo figlio del contenitore che sta sotto il punto di rilascio: l'elemento va prima di lui.
+    function primoFiglioSotto(contenitore, y) {
+        for (const figlio of contenitore.children) {
+            if (figlio === elemento || figlio === maniglia || IGNORATI_NEL_RILASCIO.includes(figlio.tagName.toLowerCase())) {
+                continue;
+            }
+            const rettangolo = figlio.getBoundingClientRect();
+            if (rettangolo.top + rettangolo.height / 2 > y) {
+                return figlio;
+            }
+        }
+        return null;
+    }
+
+    // Trova dove inserire l'elemento rilasciato nel punto (x, y) dell'anteprima.
+    function destinazioneNelPunto(x, y) {
+        const visibilita = elemento.style.visibility;
+        const manigliaNascosta = maniglia ? maniglia.hidden : true;
+        elemento.style.visibility = 'hidden';
+        if (maniglia) {
+            maniglia.hidden = true;
+        }
+        const sotto = documento.elementFromPoint(x, y);
+        elemento.style.visibility = visibilita;
+        if (maniglia) {
+            maniglia.hidden = manigliaNascosta;
+        }
+
+        if (!sotto || sotto === elemento || elemento.contains(sotto) || sotto === documento.documentElement) {
+            return null;
+        }
+
+        if (eContenitore(sotto)) {
+            return { contenitore: sotto, prima: primoFiglioSotto(sotto, y) };
+        }
+
+        // Sopra un elemento non contenitore: si inserisce prima o dopo di lui.
+        let riferimento = sotto;
+        while (riferimento.parentElement && !eContenitore(riferimento.parentElement)) {
+            riferimento = riferimento.parentElement;
+        }
+        const contenitore = riferimento.parentElement;
+        if (!contenitore || riferimento === elemento || riferimento.contains(elemento)) {
+            return null;
+        }
+
+        const rettangolo = riferimento.getBoundingClientRect();
+        const dopo = y > rettangolo.top + rettangolo.height / 2;
+        return { contenitore, prima: dopo ? riferimento.nextElementSibling : riferimento };
+    }
+
+    // Se l'elemento è rilasciato in un altro contenitore lo sposta davvero lì:
+    // così la pagina salvata resta corretta a qualunque larghezza dello schermo.
+    function spostaInContenitore(puntatore) {
+        if (!puntatore) {
+            return null;
+        }
+
+        const destinazione = destinazioneNelPunto(puntatore.x, puntatore.y);
+        const contenitorePrecedente = elemento.parentElement;
+        if (!destinazione || elemento.contains(destinazione.contenitore)) {
+            return null;
+        }
+
+        let prima = destinazione.prima === elemento ? elemento.nextElementSibling : destinazione.prima;
+        while (prima && (prima === maniglia || IGNORATI_NEL_RILASCIO.includes(prima.tagName.toLowerCase()))) {
+            prima = prima.nextElementSibling;
+        }
+        let successivo = elemento.nextElementSibling;
+        while (successivo && (successivo === maniglia || IGNORATI_NEL_RILASCIO.includes(successivo.tagName.toLowerCase()))) {
+            successivo = successivo.nextElementSibling;
+        }
+        // Rilasciato nello stesso punto: resta solo lo spostamento libero in pixel.
+        if (destinazione.contenitore === contenitorePrecedente && prima === successivo) {
+            return null;
+        }
+
+        destinazione.contenitore.insertBefore(elemento, prima);
+        elemento.style.left = '';
+        elemento.style.top = '';
+        if (elemento.style.position === 'relative' && originale && originale.position === '') {
+            elemento.style.position = '';
+        }
+        posizione = { left: 0, top: 0 };
+        aggiornaManiglia();
+
+        return { precedente: contenitorePrecedente, nuovo: destinazione.contenitore };
+    }
+
+    function fineTrascinamento(evento) {
         if (!trascinamento) {
             return;
         }
+
+        const puntatore = evento && Number.isFinite(evento.clientX) && Number.isFinite(evento.clientY)
+            ? { x: evento.clientX, y: evento.clientY }
+            : trascinamento.puntatore;
+        const cambiato = trascinamento.cambiato;
+        const spostamento = cambiato ? spostaInContenitore(puntatore) : null;
 
         const risultato = {
             precedente: trascinamento.precedente,
             posizione: { ...posizione },
             metodo: trascinamento.metodo
         };
-        const cambiato = trascinamento.cambiato;
         trascinamento = null;
 
         if (cambiato) {
-            onFine('drag', risultato);
+            if (spostamento) {
+                onCambiamento(geometria());
+            }
+            onFine('drag', risultato, spostamento);
         }
     }
 
@@ -341,6 +472,7 @@ export function creaGestoreGeometria({
         deseleziona();
         elemento = nuovoElemento;
         originale = stileGeometria(elemento);
+        luogoOriginale = { contenitore: elemento.parentElement, successivo: elemento.nextSibling };
         posizione = posizioneDaStile();
 
         interagibile = apiInteract(elemento).draggable({
@@ -363,6 +495,7 @@ export function creaGestoreGeometria({
 
         elemento = null;
         originale = null;
+        luogoOriginale = null;
         posizione = { left: 0, top: 0 };
         trascinamento = null;
         ridimensionamento = null;
@@ -385,6 +518,10 @@ export function creaGestoreGeometria({
 
         impostaPosizione(nuovaPosizione);
         onCambiamento(geometria());
+
+        if (posizione.left === precedente.left && posizione.top === precedente.top) {
+            return { bloccato: true };
+        }
 
         return {
             precedente,
@@ -415,6 +552,15 @@ export function creaGestoreGeometria({
         }
 
         const precedente = geometria();
+        // Se era stato rilasciato in un altro punto della pagina, torna dov'era.
+        if (luogoOriginale && luogoOriginale.contenitore && luogoOriginale.contenitore.isConnected) {
+            const successivo = luogoOriginale.successivo && luogoOriginale.successivo.parentNode === luogoOriginale.contenitore
+                ? luogoOriginale.successivo
+                : null;
+            if (elemento.parentElement !== luogoOriginale.contenitore || elemento.nextSibling !== successivo) {
+                luogoOriginale.contenitore.insertBefore(elemento, successivo);
+            }
+        }
         ripristinaStile(elemento, originale);
         posizione = posizioneDaStile();
         aggiornaManiglia();

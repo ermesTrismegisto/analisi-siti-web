@@ -11,9 +11,10 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | 2 | Editor visuale: anteprima pagina locale e selezione blocchi | fatto |
 | 3 | Modifiche visuali: testo, font, colori, dimensione bottoni | fatto |
 | 4 | Drag and drop e ridimensionamento con alternativa accessibile | fatto |
-| 5 | Misurazione 6 parametri e cruscotto con grafici | da fare |
-| 6 | Export CSV/JSON e script Python `.py` per Colab | da fare |
-| 7 | Demo Ego Lite con sessione `AgenteAI` e verifica finale | da fare |
+| 5 | Misurazione 6 parametri e cruscotto con grafici | fatto |
+| 6 | Export CSV/JSON e script Python `.py` per Colab | fatto |
+| 7 | Demo Ego Lite con sessione `AgenteAI` e verifica finale | fatto |
+| 8 | Pulsante "Salva pagina": conservare le modifiche e mostrare la pagina salvata | fatto |
 
 ## Nota di perimetro
 
@@ -232,5 +233,49 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 - Export della sessione `AgenteAI`: CSV Excel/Python, JSON e script Colab includono lo pseudonimo `AgenteAI` e i 7 eventi (`modifica_colore`, `modifica_dimensione`, `modifica_testo`, `drag`).
 - Confronto con sessione manuale `CoppiaA` (3 eventi, carattere 14 px e colore a basso contrasto): efficacia `83`, accessibilità `33`; l'agente ottiene efficacia `93` e accessibilità `86`. Le due sessioni restano distinte nei report e negli export. La sessione manuale di confronto è stata eliminata dopo la verifica; resta la sessione demo `AgenteAI`.
 - Mobile 360 px: nessuno scroll orizzontale, cruscotto con 6 schede e grafici, target touch almeno 44 px e 4 pulsanti export raggiungibili.
+
+**Stato:** fatto
+
+## Passo 8 — Salvataggio della pagina modificata
+
+**Obiettivo:** con il pulsante "Salva pagina" conservare i cambiamenti fatti nell'editor e mostrare subito la pagina salvata.
+
+**Scelta:** la pagina originale del docente non viene mai sovrascritta. Ogni sessione ha la sua copia `pagine-salvate/sessione-<id>.html`, servita da `pagina-salvata.php?id=<id>`; un nuovo salvataggio sostituisce la copia della stessa sessione.
+
+**File coinvolti:** `inc/pagine.php`, `api/salva-pagina.php`, `pagina-salvata.php`, `pagine-salvate/` (`.gitignore`, `.gitkeep`, `.htaccess`), `js/salva-pagina.js`, `js/api.js`, `js/editor.js`, `editor.php`, `css/stile.css`, `inc/eventi.php`, `tests/run.php`.
+
+**Test automatico:**
+- La pagina salvata conserva testi e stili modificati (anche gli accenti) e non contiene tracce dell'editor (stile di selezione, maniglia, interact.js, classi `editor-v2-`).
+- Pulizia di sicurezza lato server: via script inline, script/iframe esterni, `object`/`embed`, attributi `on*`, `srcdoc`, link `javascript:` e `meta refresh`; restano CSS e script locali.
+- Una sola `<base>` verso la pagina originale, così CSS e immagini relativi continuano a funzionare.
+- API `POST /api/salva-pagina.php`: 201 con file e URL della copia, evento `salva_pagina` registrato; 422 senza HTML, con testo non HTML, oltre 2 MB o con sessione su URL esterno; 404 sessione inesistente; 405 con GET.
+- `pagina-salvata.php`: 200 HTML UTF-8 con le modifiche; 404 se la sessione non ha copia; 422 con id non valido o manipolato.
+- Editor: senza copia mostra l'originale; con copia carica la versione salvata e mostra il link "Apri la pagina salvata".
+- L'evento `salva_pagina` non cambia efficacia ed errori (non è una modifica).
+
+**User test (Ego Lite):** modificare titolo e colori, spostare un elemento, premere "Salva pagina", aprire la pagina salvata in una nuova scheda; ricaricare l'editor e verificare che riparta dalla versione salvata.
+**User test (studenti):** capire se le modifiche sono salvate (messaggio "Ci sono modifiche non ancora salvate" e avviso se si esce senza salvare).
+**Mobile 360 px:** barra di salvataggio sopra l'anteprima, pulsanti a tutta larghezza alti almeno 44 px.
+**Commit:** `passo 8: salvataggio della pagina modificata`
+
+**Verifica eseguita:**
+- `php tests/run.php`: 398 verifiche, 0 fallite.
+- Browser headless Edge su server PHP locale e database di test, sessione `VerificaSalva` su `pagine-prova/base.html`: titolo portato a 36 px, colore testo cambiato e titolo spostato di 20 px con le frecce; compare "Ci sono modifiche non ancora salvate". Dopo "Salva pagina": messaggio "Pagina salvata alle ...", anteprima ricaricata dalla copia salvata con le modifiche e con il CSS originale, link "Apri la pagina salvata" visibile.
+- Ricaricando l'editor l'anteprima parte dalla copia salvata (titolo ancora a 36 px), gli elementi restano selezionabili e non compare l'avviso di origine.
+- Il file salvato non contiene tracce dell'editor; il cruscotto registra 5 eventi (4 modifiche + 1 `salva_pagina`).
+- Mobile 360 px: nessuno scroll orizzontale, barra di salvataggio prima dell'anteprima, "Salva pagina" 308×45 px, "Apri la pagina salvata" 308×44 px.
+- Limite noto: nella copia salvata i link interni `#ancora` puntano alla pagina originale, per effetto della `<base>` che serve a caricare CSS e immagini.
+- Test manuale in aula ancora da fare.
+
+**User test Ego Lite (cursore visibile) e correzioni:**
+- Sessione `AgenteAI` su `base.html`: modifica del titolo (testo, 35 px, colore, spostamento), immagine trascinata nella "Zona bassa", "Salva pagina", apertura della copia in nuova scheda, ricarica dell'editor. Salvataggio, copia pulita, originale intatto e mobile 360 px risultano corretti.
+- Problemi trovati e corretti:
+  1. Il trascinamento salvava solo uno scostamento in pixel: aperta a tutta larghezza, la pagina salvata mostrava l'immagine tra le due zone. Ora, se l'elemento è rilasciato in un altro contenitore (o in un altro punto dello stesso), viene spostato davvero lì e lo scostamento torna a 0; l'evento `drag` registra `contenitore_precedente` e `contenitore`, il messaggio dice "Elemento spostato in: ...". "Ripristina posizione e dimensione" lo riporta nel contenitore originale. I piccoli spostamenti nello stesso punto restano spostamenti liberi.
+  2. Un elemento spostato a destra usciva dalla pagina e la maniglia veniva tagliata: ora lo spostamento si ferma ai bordi della pagina (messaggio "L'elemento è già al bordo della pagina") e la maniglia resta sempre visibile.
+  3. Ogni passo dei cursori (frecce/rotellina) registrava un evento: ora dimensione testo, dimensione bottone, larghezza e altezza registrano un solo evento a fine regolazione (800 ms, o prima di un'altra azione, cambio di selezione, salvataggio o uscita).
+  4. Il selettore "Sfondo" mostrava nero per gli elementi senza sfondo proprio: ora mostra il colore di sfondo effettivo.
+- Corretti anche: selezione persa se fatta mentre interact.js si stava caricando; attributi `style=""` vuoti nella pagina salvata.
+- Verifica dopo le correzioni (`php tests/run.php`: 405 verifiche, 0 fallite; Ego Lite, sessione `AgenteAI`): un solo evento per 6 passi del cursore, titolo fermato a 16 px dal bordo senza scorrimento orizzontale, immagine spostata nel DOM della "Zona bassa" e ripristinata, pagina salvata corretta a 1024 px senza tracce dell'editor né `style=""`.
+- Limite noto: con le frecce del pannello lo spostamento resta in pixel (non cambia contenitore); per spostare tra zone si usa il trascinamento.
 
 **Stato:** fatto
