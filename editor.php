@@ -280,6 +280,27 @@ function h(string $valore): string
                     Il caricamento lento della pagina non viene misurato automaticamente;
                     il questionario SUS resta esterno all'app.
                 </p>
+
+                <div class="esporta-dati" aria-labelledby="titolo-export">
+                    <h3 id="titolo-export">Scarica i dati della sessione</h3>
+                    <p class="nota">
+                        I file contengono solo gli eventi di questa sessione e nessun dato personale.
+                    </p>
+                    <div class="griglia-export">
+                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=csv_excel">
+                            CSV per Excel (;)
+                        </a>
+                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=csv_python">
+                            CSV per Python (,)
+                        </a>
+                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=json">
+                            JSON completo
+                        </a>
+                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=python">
+                            Script Python per Colab
+                        </a>
+                    </div>
+                </div>
             </section>
         <?php endif; ?>
     </main>

@@ -258,9 +258,12 @@ $fileRichiesti = [
     'inc/sessioni.php',
     'inc/eventi.php',
     'inc/metriche.php',
+    'inc/export.php',
     'api/sessione.php',
     'api/evento.php',
     'api/metriche.php',
+    'api/export.php',
+    'report/.gitkeep',
     'js/api.js',
     'js/editor.js',
     'js/dragdrop.js',
@@ -293,6 +296,8 @@ $appJs = (string) file_get_contents(percorso($radice, 'js/app.js'));
 $apiSessione = (string) file_get_contents(percorso($radice, 'api/sessione.php'));
 $apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
 $apiMetriche = (string) file_get_contents(percorso($radice, 'api/metriche.php'));
+$apiExport = (string) file_get_contents(percorso($radice, 'api/export.php'));
+$exportPhp = (string) file_get_contents(percorso($radice, 'inc/export.php'));
 $jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
 $jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
 $jsDragDrop = (string) file_get_contents(percorso($radice, 'js/dragdrop.js'));
@@ -440,6 +445,29 @@ verifica(
     && str_contains($css, '.griglia-grafici')
     && str_contains($css, '.contenitore-grafico')
 );
+verifica(
+    'Editor: pulsanti export presenti',
+    str_contains($editor, 'api/export.php?id=')
+    && str_contains($editor, 'formato=csv_excel')
+    && str_contains($editor, 'formato=csv_python')
+    && str_contains($editor, 'formato=json')
+    && str_contains($editor, 'formato=python')
+);
+verifica(
+    'Export PHP: formati CSV, JSON e Python Colab',
+    str_contains($exportPhp, 'csv_excel')
+    && str_contains($exportPhp, 'csv_python')
+    && str_contains($exportPhp, 'export_contenuto_json')
+    && str_contains($exportPhp, 'export_contenuto_python')
+    && str_contains($exportPhp, 'pandas')
+    && str_contains($exportPhp, 'matplotlib')
+);
+verifica(
+    'API export: GET, sessione e attachment',
+    str_contains($apiExport, 'richiedi_get')
+    && str_contains($apiExport, 'export_contenuto')
+    && str_contains($apiExport, 'Content-Disposition: attachment')
+);
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
 verifica('JS API: funzioni export e fetch', str_contains($jsApi, 'export async function creaSessione') && str_contains($jsApi, 'export async function salvaEvento') && str_contains($jsApi, 'fetch('));
@@ -460,6 +488,7 @@ require_once percorso($radice, 'inc/validazione.php');
 require_once percorso($radice, 'inc/sessioni.php');
 require_once percorso($radice, 'inc/eventi.php');
 require_once percorso($radice, 'inc/metriche.php');
+require_once percorso($radice, 'inc/export.php');
 
 verifica('Esiste valida_url_locale', function_exists('valida_url_locale'));
 verifica('Esiste crea_sessione', function_exists('crea_sessione'));
@@ -472,6 +501,10 @@ verifica('Esiste elenca_eventi_sessione', function_exists('elenca_eventi_session
 verifica('Esiste calcola_metriche', function_exists('calcola_metriche'));
 verifica('Esiste metriche_primo_successo', function_exists('metriche_primo_successo'));
 verifica('Esiste metriche_target_ripetuti', function_exists('metriche_target_ripetuti'));
+verifica('Esiste export_contenuto_csv_excel', function_exists('export_contenuto_csv_excel'));
+verifica('Esiste export_contenuto_csv_python', function_exists('export_contenuto_csv_python'));
+verifica('Esiste export_contenuto_json', function_exists('export_contenuto_json'));
+verifica('Esiste export_contenuto_python', function_exists('export_contenuto_python'));
 
 $casiPseudonimo = [
     ['CoppiaA', true],
@@ -770,6 +803,71 @@ try {
         && $metricheVuote['grafici']['esiti'][0]['valore'] === 0
     );
 
+    $csvExcel = export_contenuto_csv_excel($sessioneMetriche, $eventiMetriche);
+    $righeExcel = preg_split("/\r\n|\n/", rtrim($csvExcel, "\r\n"));
+    verifica('Export CSV Excel: BOM UTF-8', str_starts_with($csvExcel, "\xEF\xBB\xBF"));
+    verifica(
+        'Export CSV Excel: separatore punto e virgola e intestazioni',
+        is_array($righeExcel)
+        && count($righeExcel) === 9
+        && str_contains((string) ($righeExcel[0] ?? ''), 'sessione_id;pseudonimo;url_sessione;evento_id;ora;tipo;target;valore;esito')
+    );
+    verifica(
+        'Export CSV Excel: riga evento presente',
+        str_contains($csvExcel, '99;CoppiaMetriche;')
+        && str_contains($csvExcel, ';modifica_testo;')
+        && str_contains($csvExcel, ';ok')
+    );
+
+    $csvPython = export_contenuto_csv_python($sessioneMetriche, $eventiMetriche);
+    $righePython = preg_split("/\r\n|\n/", rtrim($csvPython, "\r\n"));
+    verifica('Export CSV Python: senza BOM', !str_starts_with($csvPython, "\xEF\xBB\xBF"));
+    verifica(
+        'Export CSV Python: separatore virgola e intestazioni',
+        is_array($righePython)
+        && count($righePython) === 9
+        && str_contains((string) ($righePython[0] ?? ''), 'sessione_id,pseudonimo,url_sessione,evento_id,ora,tipo,target,valore,esito')
+    );
+
+    $jsonExport = export_contenuto_json($sessioneMetriche, $eventiMetriche, $metriche);
+    $datiExport = json_decode($jsonExport, true);
+    verifica(
+        'Export JSON: struttura valida',
+        is_array($datiExport)
+        && ($datiExport['sessione']['id'] ?? 0) === 99
+        && count($datiExport['eventi'] ?? []) === 8
+        && isset($datiExport['metriche']['parametri']['efficacia'])
+        && isset($datiExport['generato_il'])
+    );
+
+    $scriptPython = export_contenuto_python($sessioneMetriche);
+    verifica(
+        'Export Python: script Colab con pandas e matplotlib',
+        str_contains($scriptPython, 'import pandas as pd')
+        && str_contains($scriptPython, 'import matplotlib.pyplot as plt')
+        && str_contains($scriptPython, 'read_csv')
+        && str_contains($scriptPython, 'json.load')
+        && str_contains($scriptPython, 'sessione-coppiametriche-99.json')
+        && str_contains($scriptPython, 'sessione-coppiametriche-99-python.csv')
+    );
+
+    $csvVuoto = export_contenuto_csv_excel(['id' => 100, 'pseudonimo' => 'Vuota', 'url' => $urlLocale, 'creato_il' => '2026-12-08 11:00:00'], []);
+    $righeVuote = preg_split("/\r\n|\n/", rtrim($csvVuoto, "\r\n"));
+    verifica('Export CSV vuoto: solo intestazioni', is_array($righeVuote) && count($righeVuote) === 1);
+
+    $jsonVuoto = json_decode(export_contenuto_json(
+        ['id' => 100, 'pseudonimo' => 'Vuota', 'url' => $urlLocale, 'creato_il' => '2026-12-08 11:00:00'],
+        [],
+        $metricheVuote
+    ), true);
+    verifica(
+        'Export JSON vuoto: struttura valida',
+        is_array($jsonVuoto)
+        && ($jsonVuoto['sessione']['id'] ?? 0) === 100
+        && $jsonVuoto['eventi'] === []
+        && ($jsonVuoto['metriche']['totale_eventi'] ?? -1) === 0
+    );
+
     $configTest = require percorso($radice, 'inc/config.php');
     $nomeDbTest = (string) ($configTest['test_name'] ?? 'analisi_siti_web_test');
     $serverApi = null;
@@ -1039,6 +1137,73 @@ try {
         verifica('API metriche: metodo POST rifiutato', $risposta['stato'] === 405);
         verifica('API metriche: header Allow GET', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: GET'));
         verifica('API metriche: nessun errore PHP dopo POST', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=csv_excel');
+        $intestazioniExport = strtoupper(implode("\n", $risposta['intestazioni']));
+        verifica('API export CSV Excel: status 200', $risposta['stato'] === 200);
+        verifica('API export CSV Excel: content type CSV', str_contains($intestazioniExport, 'CONTENT-TYPE: TEXT/CSV'));
+        verifica('API export CSV Excel: attachment filename', str_contains($intestazioniExport, 'CONTENT-DISPOSITION: ATTACHMENT; FILENAME="SESSIONE-'));
+        verifica('API export CSV Excel: BOM e punto e virgola', str_starts_with($risposta['corpo'], "\xEF\xBB\xBF") && str_contains($risposta['corpo'], 'sessione_id;pseudonimo;'));
+        verifica('API export CSV Excel: contiene eventi sessione', str_contains($risposta['corpo'], (string) $idApi) && str_contains($risposta['corpo'], 'drag'));
+        verifica('API export CSV Excel: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=csv_python');
+        $intestazioniExport = strtoupper(implode("\n", $risposta['intestazioni']));
+        verifica('API export CSV Python: status 200', $risposta['stato'] === 200);
+        verifica('API export CSV Python: senza BOM e con virgola', !str_starts_with($risposta['corpo'], "\xEF\xBB\xBF") && str_contains($risposta['corpo'], 'sessione_id,pseudonimo,'));
+        verifica('API export CSV Python: filename python', str_contains($intestazioniExport, '-PYTHON.CSV"'));
+        verifica('API export CSV Python: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=json');
+        $jsonExportApi = $risposta['json'];
+        verifica('API export JSON: status 200', $risposta['stato'] === 200);
+        verifica(
+            'API export JSON: sessione eventi e metriche',
+            is_array($jsonExportApi)
+            && ($jsonExportApi['sessione']['id'] ?? 0) === $idApi
+            && count($jsonExportApi['eventi'] ?? []) === 4
+            && isset($jsonExportApi['metriche']['parametri']['efficacia'])
+        );
+        verifica('API export JSON: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=python');
+        $intestazioniExport = strtoupper(implode("\n", $risposta['intestazioni']));
+        verifica('API export Python: status 200', $risposta['stato'] === 200);
+        verifica('API export Python: content type python', str_contains($intestazioniExport, 'CONTENT-TYPE: TEXT/X-PYTHON'));
+        verifica('API export Python: filename colab', str_contains($intestazioniExport, '-COLAB.PY"'));
+        verifica(
+            'API export Python: script con pandas e matplotlib',
+            str_contains($risposta['corpo'], 'import pandas as pd')
+            && str_contains($risposta['corpo'], 'matplotlib.pyplot')
+            && str_contains($risposta['corpo'], 'read_csv')
+        );
+        verifica('API export Python: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idSessioneVuota . '&formato=csv_excel');
+        $righeExportVuoto = preg_split("/\r\n|\n/", rtrim($risposta['corpo'], "\r\n"));
+        verifica('API export vuoto CSV: solo intestazioni', $risposta['stato'] === 200 && is_array($righeExportVuoto) && count($righeExportVuoto) === 1);
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idSessioneVuota . '&formato=json');
+        $jsonExportVuoto = $risposta['json'];
+        verifica(
+            'API export vuoto JSON: struttura valida',
+            $risposta['stato'] === 200
+            && is_array($jsonExportVuoto)
+            && $jsonExportVuoto['eventi'] === []
+            && ($jsonExportVuoto['metriche']['totale_eventi'] ?? -1) === 0
+        );
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=pdf');
+        verifica('API export formato non valido: status 422', $risposta['stato'] === 422);
+        verifica('API export formato non valido: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=999999&formato=json');
+        verifica('API export sessione inesistente: status 404', $risposta['stato'] === 404);
+        verifica('API export sessione inesistente: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/export.php?id=' . $idApi . '&formato=json');
+        verifica('API export: metodo POST rifiutato', $risposta['stato'] === 405);
+        verifica('API export: header Allow GET', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: GET'));
 
         $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
         verifica('Editor locale: status 200', $risposta['stato'] === 200);

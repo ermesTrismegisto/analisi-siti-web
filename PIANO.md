@@ -202,7 +202,12 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** pulsanti export raggiungibili.
 **Commit:** `passo 6: export csv json e python colab`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 318 verifiche, 0 fallite (CSV Excel con `;` e BOM UTF-8, CSV Python con `,`, JSON con sessione/eventi/metriche, script Python con pandas/matplotlib/json/csv, sessione vuota valida, API export 200/404/405/422).
+- Download reale dei 4 file da `api/export.php` (sessione di prova con 2 eventi): CSV Excel/Python leggibili con riga azione trovabile (`modifica_testo`, `drag`), JSON completo, script `.py` compilato (`py_compile`) ed eseguito localmente su JSON esportato (lettura dati + grafici matplotlib generati).
+- Mobile 360 px (Edge headless): 4 pulsanti export visibili e raggiungibili (44 px di altezza, larghezza piena), nessuno scroll orizzontale.
+
+**Stato:** fatto
 
 ## Passo 7 — Demo Ego Lite `AgenteAI`
 

@@ -497,6 +497,28 @@ main.contenitore {
     border: 1px solid #bfdbfe;
 }
 
+.esporta-dati {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--colore-bordo);
+}
+
+.esporta-dati h3 {
+    margin-bottom: 0.25rem;
+    font-size: 1.05rem;
+}
+
+.griglia-export {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+}
+
+.griglia-export .pulsante {
+    text-decoration: none;
+}
+
 .griglia-metriche {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
