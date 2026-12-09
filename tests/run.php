@@ -264,6 +264,8 @@ $fileRichiesti = [
     'api/metriche.php',
     'api/export.php',
     'report/.gitkeep',
+    'pagine-prova/demo-agente.html',
+    'docs/demo-ego-lite.md',
     'js/api.js',
     'js/editor.js',
     'js/dragdrop.js',
@@ -298,6 +300,7 @@ $apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
 $apiMetriche = (string) file_get_contents(percorso($radice, 'api/metriche.php'));
 $apiExport = (string) file_get_contents(percorso($radice, 'api/export.php'));
 $exportPhp = (string) file_get_contents(percorso($radice, 'inc/export.php'));
+$demoDoc = (string) file_get_contents(percorso($radice, 'docs/demo-ego-lite.md'));
 $jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
 $jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
 $jsDragDrop = (string) file_get_contents(percorso($radice, 'js/dragdrop.js'));
@@ -467,6 +470,14 @@ verifica(
     str_contains($apiExport, 'richiedi_get')
     && str_contains($apiExport, 'export_contenuto')
     && str_contains($apiExport, 'Content-Disposition: attachment')
+);
+verifica(
+    'Demo Ego Lite: documento con passi e pseudonimo AgenteAI',
+    str_contains($demoDoc, 'AgenteAI')
+    && str_contains($demoDoc, 'drag and drop')
+    && str_contains($demoDoc, 'contrasto')
+    && str_contains($demoDoc, 'pulsanti export')
+    && str_contains($demoDoc, 'Mobile 360')
 );
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
@@ -866,6 +877,33 @@ try {
         && ($jsonVuoto['sessione']['id'] ?? 0) === 100
         && $jsonVuoto['eventi'] === []
         && ($jsonVuoto['metriche']['totale_eventi'] ?? -1) === 0
+    );
+
+    $sessioneAgente = [
+        'id' => 77,
+        'pseudonimo' => 'AgenteAI',
+        'url' => $urlLocale,
+        'creato_il' => '2026-12-08 12:00:00',
+    ];
+    $eventiAgente = [
+        ['id' => 1, 'sessione_id' => 77, 'tipo' => 'modifica_testo', 'target' => 'main p', 'valore' => '{"testo":"Corretto","avvisi":[]}', 'esito' => 'ok', 'ora' => '2026-12-08 12:00:05'],
+        ['id' => 2, 'sessione_id' => 77, 'tipo' => 'drag', 'target' => 'main img', 'valore' => '{"metodo":"mouse"}', 'esito' => 'ok', 'ora' => '2026-12-08 12:00:10'],
+    ];
+    $metricheAgente = calcola_metriche($sessioneAgente, $eventiAgente);
+    $jsonAgente = json_decode(export_contenuto_json($sessioneAgente, $eventiAgente, $metricheAgente), true);
+    $csvAgente = export_contenuto_csv_python($sessioneAgente, $eventiAgente);
+    verifica(
+        'Export AgenteAI: sessione distinta nei dati',
+        is_array($jsonAgente)
+        && ($jsonAgente['sessione']['pseudonimo'] ?? '') === 'AgenteAI'
+        && count($jsonAgente['eventi'] ?? []) === 2
+        && ($jsonAgente['metriche']['sessione']['pseudonimo'] ?? '') === 'AgenteAI'
+    );
+    verifica(
+        'Export AgenteAI: CSV contiene pseudonimo ed eventi',
+        str_contains($csvAgente, 'AgenteAI')
+        && str_contains($csvAgente, 'modifica_testo')
+        && str_contains($csvAgente, 'drag')
     );
 
     $configTest = require percorso($radice, 'inc/config.php');

@@ -224,4 +224,13 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** verifica layout e target touch.
 **Commit:** `passo 7: demo ego lite agente ai`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 323 verifiche, 0 fallite (pseudonimo `AgenteAI` accettato, export con sessione `AgenteAI` distinta da altre sessioni, presenza di pagina demo e documento della demo).
+- Pagina demo `pagine-prova/demo-agente.html` con problemi voluti (testo a basso contrasto, carattere piccolo, bottone 51×20 px) e procedura in `docs/demo-ego-lite.md`.
+- Demo automatizzata con Edge headless (stessi passaggi della demo Ego Lite, senza cursore visibile) sulla sessione `AgenteAI` (id 18): 7 eventi registrati — contrasto del testo corretto, sfondo chiaro, carattere a 20 px, testo riscritto, contrasto del bottone corretto, bottone portato a 56 px, immagine trascinata con drag and drop. Il cruscotto passa da vuoto a 7 eventi; i parametri risultano: efficacia `93`, efficienza `100`, errori `100`, apprendibilità `97`, frustrazione `80`, accessibilità `86`.
+- Accessibilità: gli avvisi live di contrasto e target spariscono dopo le correzioni; la metrica registra `0` avvisi di contrasto, `1` avviso di target (storico del passaggio in cui il bottone era ancora piccolo) e `0` testi sotto 16 px.
+- Export della sessione `AgenteAI`: CSV Excel/Python, JSON e script Colab includono lo pseudonimo `AgenteAI` e i 7 eventi (`modifica_colore`, `modifica_dimensione`, `modifica_testo`, `drag`).
+- Confronto con sessione manuale `CoppiaA` (3 eventi, carattere 14 px e colore a basso contrasto): efficacia `83`, accessibilità `33`; l'agente ottiene efficacia `93` e accessibilità `86`. Le due sessioni restano distinte nei report e negli export. La sessione manuale di confronto è stata eliminata dopo la verifica; resta la sessione demo `AgenteAI`.
+- Mobile 360 px: nessuno scroll orizzontale, cruscotto con 6 schede e grafici, target touch almeno 44 px e 4 pulsanti export raggiungibili.
+
+**Stato:** fatto
