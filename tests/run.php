@@ -257,11 +257,14 @@ $fileRichiesti = [
     'inc/validazione.php',
     'inc/sessioni.php',
     'inc/eventi.php',
+    'inc/metriche.php',
     'api/sessione.php',
     'api/evento.php',
+    'api/metriche.php',
     'js/api.js',
     'js/editor.js',
     'js/dragdrop.js',
+    'js/cruscotto.js',
     'sql/schema.sql',
     'css/stile.css',
     'css/bootstrap.min.css',
@@ -289,9 +292,11 @@ $css = (string) file_get_contents(percorso($radice, 'css/stile.css'));
 $appJs = (string) file_get_contents(percorso($radice, 'js/app.js'));
 $apiSessione = (string) file_get_contents(percorso($radice, 'api/sessione.php'));
 $apiEvento = (string) file_get_contents(percorso($radice, 'api/evento.php'));
+$apiMetriche = (string) file_get_contents(percorso($radice, 'api/metriche.php'));
 $jsApi = (string) file_get_contents(percorso($radice, 'js/api.js'));
 $jsEditor = (string) file_get_contents(percorso($radice, 'js/editor.js'));
 $jsDragDrop = (string) file_get_contents(percorso($radice, 'js/dragdrop.js'));
+$jsCruscotto = (string) file_get_contents(percorso($radice, 'js/cruscotto.js'));
 
 verifica('Home: modulo di avvio sessione', str_contains($index, '<form') && str_contains($index, 'name="pseudonimo"') && str_contains($index, 'name="url"'));
 verifica('Home: esempi inclusi AgenteAI', str_contains($index, 'AgenteAI'));
@@ -393,6 +398,48 @@ verifica(
     && str_contains($jsEditor, "registraModifica('resize'")
     && str_contains($jsEditor, "esito: 'annullato'")
 );
+verifica(
+    'Editor: sezione cruscotto e grafici',
+    str_contains($editor, 'id="cruscotto"')
+    && str_contains($editor, 'data-sessione="<?= (int) $sessione[\'id\'] ?>"')
+    && str_contains($editor, 'id="aggiorna-cruscotto"')
+    && str_contains($editor, 'id="metriche-riepilogo"')
+    && str_contains($editor, 'id="grafico-parametri"')
+    && str_contains($editor, 'id="grafico-esiti"')
+    && str_contains($editor, 'id="grafico-azioni"')
+);
+verifica(
+    'Editor: carica Chart.js e il modulo cruscotto',
+    str_contains($editor, '<script src="vendor/chart.umd.min.js"></script>')
+    && str_contains($editor, '<script type="module" src="js/cruscotto.js"></script>')
+);
+verifica(
+    'JS cruscotto: legge l API, disegna i grafici e si aggiorna',
+    str_contains($jsCruscotto, 'api/metriche.php?id=')
+    && str_contains($jsCruscotto, 'new ChartApi')
+    && str_contains($jsCruscotto, "analisi:evento-salvato")
+    && str_contains($jsCruscotto, 'grafico-parametri')
+    && str_contains($jsCruscotto, 'Nessun evento registrato')
+);
+verifica(
+    'JS editor: notifica il cruscotto dopo il salvataggio',
+    str_contains($jsEditor, 'function notificaEventoSalvato')
+    && str_contains($jsEditor, "new CustomEvent('analisi:evento-salvato')")
+);
+verifica(
+    'API metriche: calcolo e sola lettura GET',
+    str_contains($apiMetriche, 'calcola_metriche')
+    && str_contains($apiMetriche, 'richiedi_get')
+    && str_contains($apiMetriche, 'elenca_eventi_sessione')
+);
+verifica(
+    'CSS: schede metriche e grafici adattivi',
+    str_contains($css, '.cruscotto')
+    && str_contains($css, '.griglia-metriche')
+    && str_contains($css, '.card-metrica')
+    && str_contains($css, '.griglia-grafici')
+    && str_contains($css, '.contenitore-grafico')
+);
 verifica('API sessione: valida solo URL locali', str_contains($apiSessione, 'valida_url_locale'));
 verifica('API evento: usa salva_evento', str_contains($apiEvento, 'salva_evento'));
 verifica('JS API: funzioni export e fetch', str_contains($jsApi, 'export async function creaSessione') && str_contains($jsApi, 'export async function salvaEvento') && str_contains($jsApi, 'fetch('));
@@ -412,6 +459,7 @@ foreach ($librerie as $file) {
 require_once percorso($radice, 'inc/validazione.php');
 require_once percorso($radice, 'inc/sessioni.php');
 require_once percorso($radice, 'inc/eventi.php');
+require_once percorso($radice, 'inc/metriche.php');
 
 verifica('Esiste valida_url_locale', function_exists('valida_url_locale'));
 verifica('Esiste crea_sessione', function_exists('crea_sessione'));
@@ -421,6 +469,9 @@ verifica('Esiste salva_evento', function_exists('salva_evento'));
 verifica('Esiste valida_valore_evento', function_exists('valida_valore_evento'));
 verifica('Esiste trova_evento', function_exists('trova_evento'));
 verifica('Esiste elenca_eventi_sessione', function_exists('elenca_eventi_sessione'));
+verifica('Esiste calcola_metriche', function_exists('calcola_metriche'));
+verifica('Esiste metriche_primo_successo', function_exists('metriche_primo_successo'));
+verifica('Esiste metriche_target_ripetuti', function_exists('metriche_target_ripetuti'));
 
 $casiPseudonimo = [
     ['CoppiaA', true],
@@ -604,6 +655,120 @@ try {
             $accettato === $attesoStile
         );
     }
+
+    $sessioneMetriche = [
+        'id' => 99,
+        'pseudonimo' => 'CoppiaMetriche',
+        'url' => $urlLocale,
+        'creato_il' => '2026-12-08 10:00:00',
+    ];
+
+    $eventiMetriche = [
+        ['id' => 1, 'tipo' => 'click', 'target' => 'header > h1', 'valore' => '1', 'esito' => 'ok', 'ora' => '2026-12-08 10:00:05'],
+        ['id' => 2, 'tipo' => 'modifica_testo', 'target' => 'header > h1', 'valore' => '{"testo":"Titolo","avvisi":[]}', 'esito' => 'ok', 'ora' => '2026-12-08 10:00:10'],
+        ['id' => 3, 'tipo' => 'modifica_colore', 'target' => 'header > h1', 'valore' => '{"proprieta":"testo","colore":"#cccccc","avvisi":["contrasto"]}', 'esito' => 'parziale', 'ora' => '2026-12-08 10:00:20'],
+        ['id' => 4, 'tipo' => 'drag', 'target' => 'main img', 'valore' => '{"metodo":"mouse"}', 'esito' => 'errore', 'ora' => '2026-12-08 10:00:30'],
+        ['id' => 5, 'tipo' => 'drag', 'target' => 'main img', 'valore' => '{"metodo":"pulsanti","ripristino":true}', 'esito' => 'annullato', 'ora' => '2026-12-08 10:00:40'],
+        ['id' => 6, 'tipo' => 'modifica_dimensione', 'target' => 'main p', 'valore' => '{"proprieta":"testo","dimensione":14,"avvisi":[]}', 'esito' => 'ok', 'ora' => '2026-12-08 10:00:50'],
+        ['id' => 7, 'tipo' => 'resize', 'target' => 'main button', 'valore' => '{"dimensione":{"larghezza":180,"altezza":44},"metodo":"controlli","avvisi":[]}', 'esito' => 'ok', 'ora' => '2026-12-08 10:01:00'],
+        ['id' => 8, 'tipo' => 'modifica_font', 'target' => 'header > h1', 'valore' => '{"font":"Georgia","avvisi":[]}', 'esito' => 'ok', 'ora' => '2026-12-08 10:01:05'],
+    ];
+
+    $metriche = calcola_metriche($sessioneMetriche, $eventiMetriche);
+    verifica('Metriche: totale eventi', $metriche['totale_eventi'] === 8);
+    verifica('Metriche: durata sessione', $metriche['durata_secondi'] === 65);
+    verifica(
+        'Metriche: efficacia calcolata',
+        $metriche['parametri']['efficacia']['punteggio'] === 64
+        && $metriche['parametri']['efficacia']['stato'] === 'parziale'
+        && $metriche['parametri']['efficacia']['dettagli']['tentativi'] === 7
+        && $metriche['parametri']['efficacia']['dettagli']['successi'] === 5
+    );
+    verifica(
+        'Metriche: efficienza calcolata',
+        $metriche['parametri']['efficienza']['punteggio'] === 99
+        && $metriche['parametri']['efficienza']['stato'] === 'buona'
+        && $metriche['parametri']['efficienza']['dettagli']['azioni'] === 8
+        && $metriche['parametri']['efficienza']['dettagli']['tempo_secondi'] === 65
+    );
+    verifica(
+        'Metriche: errori e annullamenti',
+        $metriche['parametri']['errori']['punteggio'] === 75
+        && $metriche['parametri']['errori']['dettagli']['errori'] === 1
+        && $metriche['parametri']['errori']['dettagli']['annullamenti'] === 1
+        && $metriche['parametri']['errori']['dettagli']['tasso_percento'] === 25.0
+    );
+    verifica(
+        'Metriche: apprendibilita e primo successo',
+        $metriche['parametri']['apprendibilita']['punteggio'] === 100
+        && $metriche['parametri']['apprendibilita']['stato'] === 'autonomo'
+        && $metriche['parametri']['apprendibilita']['dettagli']['tempo_primo_successo_secondi'] === 10
+        && $metriche['parametri']['apprendibilita']['dettagli']['tentativi_primo_successo'] === 1
+    );
+    verifica(
+        'Metriche: frustrazione da ritorni ripetuti',
+        $metriche['parametri']['frustrazione']['punteggio'] === 80
+        && $metriche['parametri']['frustrazione']['stato'] === 'bassa'
+        && $metriche['parametri']['frustrazione']['dettagli']['ritorni_ripetuti'] === 1
+    );
+    verifica(
+        'Metriche: accessibilita, contrasto e testi piccoli',
+        $metriche['parametri']['accessibilita']['punteggio'] === 71
+        && $metriche['parametri']['accessibilita']['stato'] === 'da_migliorare'
+        && $metriche['parametri']['accessibilita']['dettagli']['avvisi_contrasto'] === 1
+        && $metriche['parametri']['accessibilita']['dettagli']['font_piccoli'] === 1
+        && $metriche['parametri']['accessibilita']['dettagli']['usi_alternativa'] === 2
+    );
+
+    $punteggiValidi = true;
+    foreach ($metriche['parametri'] as $parametro) {
+        $punteggio = $parametro['punteggio'];
+        if (!is_int($punteggio) || $punteggio < 0 || $punteggio > 100 || $parametro['riassunto'] === '') {
+            $punteggiValidi = false;
+        }
+    }
+    verifica('Metriche: punteggi tra 0 e 100 con riassunto', $punteggiValidi);
+    verifica('Metriche: grafico dei sei parametri', count($metriche['grafici']['parametri']) === 6);
+    verifica('Metriche: grafico degli esiti', count($metriche['grafici']['esiti']) === 4);
+    verifica('Metriche: grafico dei tipi di azione', count($metriche['grafici']['azioni']) === 10);
+
+    $eventiConAiuto = $eventiMetriche;
+    array_splice($eventiConAiuto, 1, 0, [[
+        'id' => 98,
+        'tipo' => 'aiuto',
+        'target' => 'main',
+        'valore' => '{"messaggio":"Come sposto l\'immagine?"}',
+        'esito' => 'ok',
+        'ora' => '2026-12-08 10:00:06',
+    ]]);
+    $metricheAiuto = calcola_metriche($sessioneMetriche, $eventiConAiuto);
+    verifica(
+        'Metriche: richieste di aiuto riducono l autonomia',
+        $metricheAiuto['parametri']['apprendibilita']['dettagli']['richieste_aiuto'] === 1
+        && $metricheAiuto['parametri']['apprendibilita']['punteggio'] < 100
+    );
+
+    $metricheVuote = calcola_metriche([
+        'id' => 100,
+        'pseudonimo' => 'SessioneVuota',
+        'url' => $urlLocale,
+        'creato_il' => '2026-12-08 11:00:00',
+    ], []);
+    verifica('Metriche sessione vuota: totale zero', $metricheVuote['totale_eventi'] === 0 && $metricheVuote['durata_secondi'] === 0);
+    $parametriVuotiValidi = true;
+    foreach ($metricheVuote['parametri'] as $parametro) {
+        if ($parametro['punteggio'] !== 0 || $parametro['stato'] !== 'nessun_dato') {
+            $parametriVuotiValidi = false;
+        }
+    }
+    verifica('Metriche sessione vuota: parametri senza dati', $parametriVuotiValidi);
+    verifica(
+        'Metriche sessione vuota: grafici a zero',
+        count($metricheVuote['grafici']['parametri']) === 6
+        && count($metricheVuote['grafici']['esiti']) === 4
+        && count($metricheVuote['grafici']['azioni']) === 10
+        && $metricheVuote['grafici']['esiti'][0]['valore'] === 0
+    );
 
     $configTest = require percorso($radice, 'inc/config.php');
     $nomeDbTest = (string) ($configTest['test_name'] ?? 'analisi_siti_web_test');
@@ -808,12 +973,86 @@ try {
         verifica('API evento: metodo GET rifiutato', $risposta['stato'] === 405);
         verifica('API evento: header Allow POST', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: POST'));
 
+        $risposta = richiesta_api($portaApi, 'GET', '/api/metriche.php?id=' . $idApi);
+        $jsonMetriche = $risposta['json'];
+        verifica('API metriche: status 200', $risposta['stato'] === 200);
+        verifica('API metriche: risposta JSON valida', is_array($jsonMetriche) && ($jsonMetriche['ok'] ?? false) === true);
+        verifica(
+            'API metriche: sessione e totale eventi',
+            is_array($jsonMetriche)
+            && (int) ($jsonMetriche['sessione']['id'] ?? 0) === $idApi
+            && ($jsonMetriche['totale_eventi'] ?? -1) === 4
+        );
+        verifica(
+            'API metriche: sei parametri completi',
+            is_array($jsonMetriche)
+            && count($jsonMetriche['parametri'] ?? []) === 6
+            && isset(
+                $jsonMetriche['parametri']['efficacia'],
+                $jsonMetriche['parametri']['efficienza'],
+                $jsonMetriche['parametri']['errori'],
+                $jsonMetriche['parametri']['apprendibilita'],
+                $jsonMetriche['parametri']['frustrazione'],
+                $jsonMetriche['parametri']['accessibilita']
+            )
+        );
+        verifica(
+            'API metriche: dati per i grafici',
+            is_array($jsonMetriche)
+            && count($jsonMetriche['grafici']['parametri'] ?? []) === 6
+            && count($jsonMetriche['grafici']['esiti'] ?? []) === 4
+            && count($jsonMetriche['grafici']['azioni'] ?? []) === 10
+        );
+        verifica('API metriche: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $idSessioneVuota = crea_sessione($pdoTest, 'MetricheVuote', $urlLocale);
+        $risposta = richiesta_api($portaApi, 'GET', '/api/metriche.php?id=' . $idSessioneVuota);
+        $jsonMetricheVuote = $risposta['json'];
+        $parametriVuotiApi = true;
+        foreach (($jsonMetricheVuote['parametri'] ?? []) as $parametroApi) {
+            if (($parametroApi['punteggio'] ?? -1) !== 0 || ($parametroApi['stato'] ?? '') !== 'nessun_dato') {
+                $parametriVuotiApi = false;
+            }
+        }
+        verifica('API metriche sessione vuota: status 200', $risposta['stato'] === 200);
+        verifica(
+            'API metriche sessione vuota: totale zero e parametri senza dati',
+            is_array($jsonMetricheVuote)
+            && ($jsonMetricheVuote['totale_eventi'] ?? -1) === 0
+            && $parametriVuotiApi
+        );
+        verifica('API metriche sessione vuota: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/metriche.php');
+        verifica('API metriche senza id: status 422', $risposta['stato'] === 422);
+        verifica('API metriche senza id: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/metriche.php?id=abc');
+        verifica('API metriche con id non valido: status 422', $risposta['stato'] === 422);
+
+        $risposta = richiesta_api($portaApi, 'GET', '/api/metriche.php?id=999999');
+        verifica('API metriche con sessione inesistente: status 404', $risposta['stato'] === 404);
+        verifica('API metriche con sessione inesistente: messaggio', str_contains($risposta['corpo'], 'Sessione non trovata'));
+        verifica('API metriche con sessione inesistente: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'POST', '/api/metriche.php?id=' . $idApi);
+        verifica('API metriche: metodo POST rifiutato', $risposta['stato'] === 405);
+        verifica('API metriche: header Allow GET', str_contains(strtoupper(implode("\n", $risposta['intestazioni'])), 'ALLOW: GET'));
+        verifica('API metriche: nessun errore PHP dopo POST', risposta_senza_errori_php($risposta));
+
         $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
         verifica('Editor locale: status 200', $risposta['stato'] === 200);
         verifica('Editor locale: anteprima presente', str_contains($risposta['corpo'], 'id="anteprima-pagina"'));
         verifica('Editor locale: pannello selezione presente', str_contains($risposta['corpo'], 'id="selezione-dettaglio"') && str_contains($risposta['corpo'], 'id="deseleziona"'));
         verifica('Editor locale: modulo selezione caricato', str_contains($risposta['corpo'], 'js/editor.js'));
         verifica('Editor locale: interact e controlli geometria caricati', str_contains($risposta['corpo'], 'vendor/interact.min.js') && str_contains($risposta['corpo'], 'id="gruppo-geometria"'));
+        verifica(
+            'Editor locale: cruscotto e grafici presenti',
+            str_contains($risposta['corpo'], 'id="cruscotto"')
+            && str_contains($risposta['corpo'], 'id="grafico-parametri"')
+            && str_contains($risposta['corpo'], 'vendor/chart.umd.min.js')
+            && str_contains($risposta['corpo'], 'js/cruscotto.js')
+        );
         verifica('Editor locale: nessun errore PHP', risposta_senza_errori_php($risposta));
 
         $idEsterno = crea_sessione($pdoTest, 'Esterno', 'https://example.com');

@@ -907,6 +907,10 @@ function mostraStatoSalvataggio(messaggio, errore = false) {
     }
 }
 
+function notificaEventoSalvato() {
+    document.dispatchEvent(new CustomEvent('analisi:evento-salvato'));
+}
+
 async function registraErroreModifica(tipoModifica, dettagli, messaggio) {
     if (!idSessione || !elementoSelezionato) {
         return;
@@ -926,6 +930,7 @@ async function registraErroreModifica(tipoModifica, dettagli, messaggio) {
             }),
             esito: 'errore'
         });
+        notificaEventoSalvato();
     } catch (errore) {
         // Il messaggio di validazione è già visibile: evitiamo un secondo avviso.
     }
@@ -956,6 +961,7 @@ async function registraModifica(tipo, dettagli, opzioni = {}) {
             valore,
             esito
         });
+        notificaEventoSalvato();
         mostraStatoSalvataggio(
             opzioni.messaggio
             || (esito === 'ok'

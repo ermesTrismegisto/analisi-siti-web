@@ -176,7 +176,14 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 **Mobile 360 px:** grafici leggibili.
 **Commit:** `passo 5: metriche e cruscotto`
 
-**Stato:** da fare
+**Verifica eseguita:**
+- `php tests/run.php`: 271 verifiche, 0 fallite (calcolo metriche su eventi sintetici, sessione vuota con tutti i parametri a `nessun_dato`, API GET con JSON coerente/404/405/422, dashboard presente nell'editor).
+- Browser headless Edge su server PHP locale, sessione `VerificaMetriche`: dashboard iniziale con 6 schede a `0/100`, messaggio "Nessun evento registrato" e grafici nascosti; dopo 5 modifiche reali (testo, dimensione testo, colore a basso contrasto, trascinamento immagine, dimensione bottone) il cruscotto si è aggiornato a 5 eventi, con efficacia `90/100` (Parziale), accessibilità sotto 100 per il contrasto, grafici visibili e somma esiti coerente.
+- API `GET /api/metriche.php?id=...`: risposta `200` con sessione, 6 parametri e dati per i 3 grafici.
+- Mobile 360 px: nessuno scroll orizzontale, schede su una colonna, grafici entro la larghezza e leggibili.
+- Correzione durante la verifica: per sessione vuota l'apprendibilità restituiva `nessun_successo`; portata a `nessun_dato` per coerenza con gli altri parametri.
+
+**Stato:** fatto
 
 ## Passo 6 — Export
 

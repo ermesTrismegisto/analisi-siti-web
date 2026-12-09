@@ -9,6 +9,14 @@ function richiedi_post(): void
     }
 }
 
+function richiedi_get(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+        header('Allow: GET');
+        risposta_json(405, errore_json('Metodo non consentito. Usa GET.'));
+    }
+}
+
 function leggi_input(): array
 {
     $tipo = $_SERVER['CONTENT_TYPE'] ?? '';

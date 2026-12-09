@@ -227,11 +227,67 @@ function h(string $valore): string
                     <p class="nota">Sessione <strong>#<?= (int) $sessione['id'] ?></strong></p>
                 </aside>
             </section>
+
+            <section class="cruscotto" id="cruscotto" data-sessione="<?= (int) $sessione['id'] ?>" aria-labelledby="titolo-cruscotto" aria-busy="true">
+                <div class="intestazione-cruscotto">
+                    <div>
+                        <h2 id="titolo-cruscotto">Cruscotto di usabilità</h2>
+                        <p class="nota">
+                            I punteggi vanno da 0 a 100: più alti sono, meglio è.
+                            Il cruscotto si aggiorna dopo ogni modifica salvata.
+                        </p>
+                    </div>
+                    <button type="button" id="aggiorna-cruscotto" class="pulsante pulsante-secondario pulsante-piccolo">
+                        Aggiorna
+                    </button>
+                </div>
+
+                <p id="stato-cruscotto" class="stato-cruscotto" role="status" aria-live="polite">
+                    Caricamento del cruscotto...
+                </p>
+
+                <p id="cruscotto-vuoto" class="avviso avviso-informativo" hidden>
+                    Nessuna azione registrata per ora. Seleziona e modifica un elemento
+                    della pagina per vedere i primi dati.
+                </p>
+
+                <div id="metriche-riepilogo" class="griglia-metriche" aria-live="polite"></div>
+
+                <div id="grafici-cruscotto" class="griglia-grafici" hidden>
+                    <figure class="riquadro-grafico">
+                        <figcaption>Punteggio dei sei parametri</figcaption>
+                        <div class="contenitore-grafico">
+                            <canvas id="grafico-parametri" role="img" aria-label="Punteggio dei sei parametri di usabilità"></canvas>
+                        </div>
+                    </figure>
+
+                    <figure class="riquadro-grafico">
+                        <figcaption>Esito delle azioni</figcaption>
+                        <div class="contenitore-grafico">
+                            <canvas id="grafico-esiti" role="img" aria-label="Distribuzione degli esiti delle azioni"></canvas>
+                        </div>
+                    </figure>
+
+                    <figure class="riquadro-grafico">
+                        <figcaption>Tipi di azione registrati</figcaption>
+                        <div class="contenitore-grafico contenitore-grafico-alto">
+                            <canvas id="grafico-azioni" role="img" aria-label="Numero di azioni per tipo"></canvas>
+                        </div>
+                    </figure>
+                </div>
+
+                <p class="nota">
+                    Il caricamento lento della pagina non viene misurato automaticamente;
+                    il questionario SUS resta esterno all'app.
+                </p>
+            </section>
         <?php endif; ?>
     </main>
 
+    <script src="vendor/chart.umd.min.js"></script>
     <script src="vendor/interact.min.js"></script>
     <script type="module" src="js/app.js"></script>
     <script type="module" src="js/editor.js"></script>
+    <script type="module" src="js/cruscotto.js"></script>
 </body>
 </html>
