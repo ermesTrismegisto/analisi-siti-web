@@ -15,6 +15,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | 6 | Export CSV/JSON e script Python `.py` per Colab | fatto |
 | 7 | Demo Ego Lite con sessione `AgenteAI` e verifica finale | fatto |
 | 8 | Pulsante "Salva pagina": conservare le modifiche e mostrare la pagina salvata | fatto |
+| 9 | Notebook `.ipynb` per Colab al posto dello script `.py`: azioni, segnali di frustrazione e confronto tra sessioni | fatto |
 
 ## Nota di perimetro
 
@@ -277,5 +278,34 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 - Corretti anche: selezione persa se fatta mentre interact.js si stava caricando; attributi `style=""` vuoti nella pagina salvata.
 - Verifica dopo le correzioni (`php tests/run.php`: 405 verifiche, 0 fallite; Ego Lite, sessione `AgenteAI`): un solo evento per 6 passi del cursore, titolo fermato a 16 px dal bordo senza scorrimento orizzontale, immagine spostata nel DOM della "Zona bassa" e ripristinata, pagina salvata corretta a 1024 px senza tracce dell'editor né `style=""`.
 - Limite noto: con le frecce del pannello lo spostamento resta in pixel (non cambia contenitore); per spostare tra zone si usa il trascinamento.
+
+**Stato:** fatto
+
+## Passo 9 — Notebook Colab `.ipynb`
+
+**Obiettivo:** sostituire lo script `.py` con un notebook `.ipynb` da caricare direttamente in Google Colab, con azioni, comportamenti e segnali di frustrazione, e confronto tra più sessioni.
+
+**Scelte (decise con il docente, 14/12/2026):** il notebook sostituisce il `.py` (formato `colab`, il vecchio `python` non è più accettato); le "emozioni" sono rese solo come segnali di comportamento ricavati dagli eventi, dichiarando che non sono emozioni misurate; il notebook carica uno o più JSON per il confronto.
+
+**File coinvolti:** `inc/notebook.php`, `inc/export.php`, `editor.php`, `tests/run.php`, `AGENTS.md`, `DECISIONI.md`, `docs/demo-ego-lite.md`.
+
+**Test automatico:**
+- Il notebook è JSON `nbformat` 4.5 valido, kernel Python 3, celle con id unici, celle di codice senza output.
+- Legge il JSON (o, in mancanza, il CSV Python) della sessione; in Colab apre `files.upload()`; carica tutti i `sessione-*.json` per il confronto, una copia per sessione.
+- Contiene grafici di azioni, segnali, linea del tempo e parametri; soglie uguali al cruscotto (`4` ritorni, `600` s, `8` spostamenti, `3` annullamenti) più pausa lunga `60` s.
+- Dichiara che l'app non misura emozioni; pseudonimo inserito in modo sicuro nel codice Python.
+- API: `formato=colab` restituisce `application/x-ipynb+json` con nome `-colab.ipynb`; `formato=python` restituisce 422.
+
+**User test (Ego Lite):** scaricare il notebook dall'editor, aprirlo in Colab, eseguire tutto e caricare i JSON di due sessioni.
+**User test (studenti):** leggere la linea del tempo e riconoscere dove la coppia ha avuto difficoltà.
+**Mobile 360 px:** i 4 pulsanti export restano raggiungibili.
+**Commit:** `passo 9: notebook colab con segnali di comportamento`
+
+**Verifica eseguita:**
+- `php tests/run.php`: 415 verifiche, 0 fallite.
+- Notebook generato dalle sessioni `AgenteAI` #25 e #23 ed eseguito cella per cella in locale (pandas 2.3, matplotlib 3.10): 2 sessioni caricate, tabelle e 6 grafici (azioni per tipo, esiti, segnali, linea del tempo, livello di frustrazione, parametri), `riepilogo-sessioni.csv` scritto.
+- Casi limite eseguiti: solo CSV (azioni e segnali, punteggi non disponibili con messaggio), sessione senza eventi (nessun grafico vuoto, livello di frustrazione non mostrato come "alto").
+- Ego Lite: download dal pulsante "Notebook Colab (.ipynb)" dell'editor → `sessione-agenteai-25-colab.ipynb`, eseguito senza errori con il JSON della sessione. Mobile 360 px: nessuno scroll orizzontale, 4 pulsanti export 317×44 px.
+- Da fare: apertura reale in Google Colab (*File → Carica notebook*) con account della scuola; test con gli studenti.
 
 **Stato:** fatto

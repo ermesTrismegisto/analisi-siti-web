@@ -279,6 +279,7 @@ $fileRichiesti = [
     'inc/eventi.php',
     'inc/metriche.php',
     'inc/export.php',
+    'inc/notebook.php',
     'api/sessione.php',
     'api/evento.php',
     'api/metriche.php',
@@ -545,16 +546,19 @@ verifica(
     && str_contains($editor, 'formato=csv_excel')
     && str_contains($editor, 'formato=csv_python')
     && str_contains($editor, 'formato=json')
-    && str_contains($editor, 'formato=python')
+    && str_contains($editor, 'formato=colab')
+    && str_contains($editor, 'Notebook Colab (.ipynb)')
+    && !str_contains($editor, 'formato=python')
 );
 verifica(
-    'Export PHP: formati CSV, JSON e Python Colab',
+    'Export PHP: formati CSV, JSON e notebook Colab',
     str_contains($exportPhp, 'csv_excel')
     && str_contains($exportPhp, 'csv_python')
     && str_contains($exportPhp, 'export_contenuto_json')
-    && str_contains($exportPhp, 'export_contenuto_python')
-    && str_contains($exportPhp, 'pandas')
-    && str_contains($exportPhp, 'matplotlib')
+    && str_contains($exportPhp, 'export_contenuto_notebook')
+    && str_contains($exportPhp, "'colab' => \$base . '-colab.ipynb'")
+    && !str_contains($exportPhp, 'export_contenuto_python')
+    && str_contains($exportPhp, "return ['csv_excel', 'csv_python', 'json', 'colab'];")
 );
 verifica(
     'API export: GET, sessione e attachment',
@@ -607,7 +611,8 @@ verifica('Esiste metriche_target_ripetuti', function_exists('metriche_target_rip
 verifica('Esiste export_contenuto_csv_excel', function_exists('export_contenuto_csv_excel'));
 verifica('Esiste export_contenuto_csv_python', function_exists('export_contenuto_csv_python'));
 verifica('Esiste export_contenuto_json', function_exists('export_contenuto_json'));
-verifica('Esiste export_contenuto_python', function_exists('export_contenuto_python'));
+verifica('Esiste export_contenuto_notebook', function_exists('export_contenuto_notebook'));
+verifica('Formato python sostituito dal notebook', !in_array('python', export_formati_validi(), true));
 
 $casiPseudonimo = [
     ['CoppiaA', true],
@@ -1051,15 +1056,84 @@ try {
         && isset($datiExport['generato_il'])
     );
 
-    $scriptPython = export_contenuto_python($sessioneMetriche);
+    $notebookTesto = export_contenuto_notebook($sessioneMetriche);
+    $notebook = json_decode($notebookTesto, true);
+    $celle = is_array($notebook) ? ($notebook['cells'] ?? []) : [];
+    $codiceNotebook = '';
+    $testoNotebook = '';
+    $celleValide = $celle !== [];
+    $idCelle = [];
+    foreach ($celle as $cella) {
+        $sorgente = implode('', (array) ($cella['source'] ?? []));
+        $idCelle[] = (string) ($cella['id'] ?? '');
+        if (($cella['cell_type'] ?? '') === 'code') {
+            $codiceNotebook .= $sorgente . "\n";
+            $celleValide = $celleValide && ($cella['outputs'] ?? null) === [] && array_key_exists('execution_count', $cella);
+        } elseif (($cella['cell_type'] ?? '') === 'markdown') {
+            $testoNotebook .= $sorgente . "\n";
+        } else {
+            $celleValide = false;
+        }
+    }
     verifica(
-        'Export Python: script Colab con pandas e matplotlib',
-        str_contains($scriptPython, 'import pandas as pd')
-        && str_contains($scriptPython, 'import matplotlib.pyplot as plt')
-        && str_contains($scriptPython, 'read_csv')
-        && str_contains($scriptPython, 'json.load')
-        && str_contains($scriptPython, 'sessione-coppiametriche-99.json')
-        && str_contains($scriptPython, 'sessione-coppiametriche-99-python.csv')
+        'Export notebook: JSON ipynb valido (nbformat 4, kernel Python 3)',
+        is_array($notebook)
+        && ($notebook['nbformat'] ?? 0) === 4
+        && ($notebook['nbformat_minor'] ?? 0) === 5
+        && ($notebook['metadata']['kernelspec']['name'] ?? '') === 'python3'
+        && ($notebook['metadata']['colab']['name'] ?? '') === 'sessione-coppiametriche-99-colab.ipynb'
+        && $celleValide
+        && count(array_unique($idCelle)) === count($idCelle)
+    );
+    verifica(
+        'Export notebook: carica JSON o CSV della sessione, anche in Colab',
+        str_contains($codiceNotebook, 'FILE_SESSIONE = "sessione-coppiametriche-99.json"')
+        && str_contains($codiceNotebook, 'CSV_SESSIONE = "sessione-coppiametriche-99-python.csv"')
+        && str_contains($codiceNotebook, 'ID_SESSIONE = 99')
+        && str_contains($codiceNotebook, 'from google.colab import files')
+        && str_contains($codiceNotebook, 'files.upload()')
+        && str_contains($codiceNotebook, 'json.load')
+        && str_contains($codiceNotebook, 'read_csv')
+    );
+    verifica(
+        'Export notebook: pandas, matplotlib e grafici di azioni, segnali e parametri',
+        str_contains($codiceNotebook, 'import pandas as pd')
+        && str_contains($codiceNotebook, 'import matplotlib.pyplot as plt')
+        && str_contains($codiceNotebook, 'Azioni registrate per tipo')
+        && str_contains($codiceNotebook, 'Segnali di comportamento per sessione')
+        && str_contains($codiceNotebook, 'axvspan')
+        && str_contains($codiceNotebook, 'Parametri di usabilità')
+    );
+    verifica(
+        'Export notebook: segnali di frustrazione con le soglie del cruscotto',
+        str_contains($codiceNotebook, 'SOGLIA_RITORNI = 4')
+        && str_contains($codiceNotebook, 'SOGLIA_PERMANENZA_S = 600')
+        && str_contains($codiceNotebook, 'SOGLIA_PAUSA_S = 60')
+        && str_contains($codiceNotebook, 'SOGLIA_SPOSTAMENTI = 8')
+        && str_contains($codiceNotebook, 'SOGLIA_ANNULLAMENTI = 3')
+        && str_contains($codiceNotebook, '"Elementi rivisitati"')
+        && str_contains($codiceNotebook, '"Pause lunghe"')
+        && str_contains($codiceNotebook, 'livello_frustrazione')
+        && str_contains($codiceNotebook, 'nessun_dato')
+    );
+    verifica(
+        'Export notebook: dichiara che non misura emozioni',
+        str_contains($testoNotebook, "L'app **non misura emozioni**")
+        && str_contains($testoNotebook, 'segnali di comportamento')
+    );
+    verifica(
+        'Export notebook: confronto tra più sessioni e riepilogo CSV',
+        str_contains($codiceNotebook, 'glob("sessione-*.json")')
+        && str_contains($codiceNotebook, 'id_letti')
+        && str_contains($codiceNotebook, 'riepilogo.to_csv("riepilogo-sessioni.csv")')
+        && str_contains($testoNotebook, 'confrontare più sessioni')
+    );
+    // Lo pseudonimo finisce in una stringa Python: virgolette e barre devono restare innocue.
+    $notebookSpeciale = json_decode(export_contenuto_notebook(['id' => 7, 'pseudonimo' => 'Coppia"B\\', 'url' => '', 'creato_il' => null]), true);
+    $impostazioniSpeciali = implode('', (array) ($notebookSpeciale['cells'][1]['source'] ?? []));
+    verifica(
+        'Export notebook: pseudonimo racchiuso in modo sicuro nel codice Python',
+        str_contains($impostazioniSpeciali, 'PSEUDONIMO_SESSIONE = "Coppia\"B\\\\"')
     );
 
     $csvVuoto = export_contenuto_csv_excel(['id' => 100, 'pseudonimo' => 'Vuota', 'url' => $urlLocale, 'creato_il' => '2026-12-08 11:00:00'], []);
@@ -1404,18 +1478,22 @@ try {
         );
         verifica('API export JSON: nessun errore PHP', risposta_senza_errori_php($risposta));
 
-        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=python');
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=colab');
         $intestazioniExport = strtoupper(implode("\n", $risposta['intestazioni']));
-        verifica('API export Python: status 200', $risposta['stato'] === 200);
-        verifica('API export Python: content type python', str_contains($intestazioniExport, 'CONTENT-TYPE: TEXT/X-PYTHON'));
-        verifica('API export Python: filename colab', str_contains($intestazioniExport, '-COLAB.PY"'));
+        $notebookApi = json_decode($risposta['corpo'], true);
+        verifica('API export notebook: status 200', $risposta['stato'] === 200);
+        verifica('API export notebook: content type ipynb', str_contains($intestazioniExport, 'CONTENT-TYPE: APPLICATION/X-IPYNB+JSON'));
+        verifica('API export notebook: filename colab.ipynb', str_contains($intestazioniExport, '-COLAB.IPYNB"'));
         verifica(
-            'API export Python: script con pandas e matplotlib',
-            str_contains($risposta['corpo'], 'import pandas as pd')
+            'API export notebook: notebook valido con pandas e matplotlib',
+            is_array($notebookApi)
+            && ($notebookApi['nbformat'] ?? 0) === 4
+            && str_contains($risposta['corpo'], 'import pandas as pd')
             && str_contains($risposta['corpo'], 'matplotlib.pyplot')
-            && str_contains($risposta['corpo'], 'read_csv')
         );
-        verifica('API export Python: nessun errore PHP', risposta_senza_errori_php($risposta));
+        verifica('API export notebook: nessun errore PHP', risposta_senza_errori_php($risposta));
+        $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idApi . '&formato=python');
+        verifica('API export: il vecchio formato python è rifiutato', $risposta['stato'] === 422);
 
         $risposta = richiesta_api($portaApi, 'GET', '/api/export.php?id=' . $idSessioneVuota . '&formato=csv_excel');
         $righeExportVuoto = preg_split("/\r\n|\n/", rtrim($risposta['corpo'], "\r\n"));

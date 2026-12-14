@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/metriche.php';
+require_once __DIR__ . '/notebook.php';
 
 function export_formati_validi(): array
 {
-    return ['csv_excel', 'csv_python', 'json', 'python'];
+    return ['csv_excel', 'csv_python', 'json', 'colab'];
 }
 
 function export_pulisci_nome_file(string $nome): string
@@ -32,7 +33,7 @@ function export_nome_file(array $sessione, string $formato): string
         'csv_excel' => $base . '-excel.csv',
         'csv_python' => $base . '-python.csv',
         'json' => $base . '.json',
-        'python' => $base . '-colab.py',
+        'colab' => $base . '-colab.ipynb',
         default => $base . '.txt',
     };
 }
@@ -42,7 +43,7 @@ function export_content_type(string $formato): string
     return match ($formato) {
         'csv_excel', 'csv_python' => 'text/csv; charset=utf-8',
         'json' => 'application/json; charset=utf-8',
-        'python' => 'text/x-python; charset=utf-8',
+        'colab' => 'application/x-ipynb+json; charset=utf-8',
         default => 'application/octet-stream',
     };
 }
@@ -161,115 +162,13 @@ function export_contenuto_json(array $sessione, array $eventi, array $metriche):
     return json_encode($dati, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
 }
 
-function export_contenuto_python(array $sessione): string
-{
-    $base = export_nome_base($sessione);
-    $nomeJson = $base . '.json';
-    $nomeCsv = $base . '-python.csv';
-    $pseudonimo = addslashes((string) ($sessione['pseudonimo'] ?? ''));
-    $id = (int) ($sessione['id'] ?? 0);
-
-    return <<<PYTHON
-# Analisi sessione {$pseudonimo} (ID {$id})
-# Script generato dall'app "Analizzatore di usabilità web per la scuola".
-# Uso in Google Colab:
-# 1. Carica questo file .py oppure copia il codice in una cella.
-# 2. Carica nella stessa cartella anche "{$nomeJson}" (consigliato) o "{$nomeCsv}".
-# 3. Esegui la cella per vedere tabella e grafici.
-
-import json
-from pathlib import Path
-
-import matplotlib.pyplot as plt
-import pandas as pd
-
-NOME_JSON = "{$nomeJson}"
-NOME_CSV = "{$nomeCsv}"
-
-
-def carica_dati():
-    percorso_json = Path(NOME_JSON)
-    if percorso_json.exists():
-        with percorso_json.open("r", encoding="utf-8") as file:
-            dati = json.load(file)
-        eventi = pd.DataFrame(dati.get("eventi", []))
-        parametri = dati.get("metriche", {}).get("parametri", {})
-        return dati, eventi, parametri
-
-    percorso_csv = Path(NOME_CSV)
-    if percorso_csv.exists():
-        eventi = pd.read_csv(percorso_csv)
-        return {"sessione": {}, "eventi": eventi.to_dict(orient="records"), "metriche": {}}, eventi, {}
-
-    raise FileNotFoundError(
-        "Carica prima il file JSON o CSV della sessione nella stessa cartella."
-    )
-
-
-dati, eventi, parametri = carica_dati()
-sessione = dati.get("sessione", {})
-
-print("Sessione:", sessione.get("pseudonimo", ""), "(ID", sessione.get("id", ""), ")")
-print("URL:", sessione.get("url", ""))
-print("Numero eventi:", len(eventi))
-print()
-print(eventi)
-
-# Grafico 1: punteggi dei sei parametri di usabilità.
-if parametri:
-    etichette = {
-        "efficacia": "Efficacia",
-        "efficienza": "Efficienza",
-        "errori": "Errori",
-        "apprendibilita": "Apprendibilità",
-        "frustrazione": "Frustrazione",
-        "accessibilita": "Accessibilità",
-    }
-    nomi = [etichette[chiave] for chiave in etichette if chiave in parametri]
-    punteggi = [parametri[chiave].get("punteggio", 0) for chiave in etichette if chiave in parametri]
-
-    plt.figure(figsize=(9, 4))
-    plt.bar(nomi, punteggi, color="#1d4ed8")
-    plt.ylim(0, 100)
-    plt.ylabel("Punteggio (0-100)")
-    plt.title("Parametri di usabilità")
-    plt.xticks(rotation=20)
-    plt.tight_layout()
-    plt.show()
-
-# Grafico 2: numero di eventi per tipo.
-if not eventi.empty and "tipo" in eventi.columns:
-    conteggio_tipi = eventi["tipo"].value_counts().sort_index()
-
-    plt.figure(figsize=(9, 4))
-    conteggio_tipi.plot(kind="bar", color="#0f766e")
-    plt.ylabel("Numero di eventi")
-    plt.title("Azioni registrate per tipo")
-    plt.xticks(rotation=20)
-    plt.tight_layout()
-    plt.show()
-
-# Grafico 3: esiti delle azioni.
-if not eventi.empty and "esito" in eventi.columns:
-    conteggio_esiti = eventi["esito"].value_counts()
-
-    plt.figure(figsize=(6, 4))
-    conteggio_esiti.plot(kind="bar", color="#b45309")
-    plt.ylabel("Numero di eventi")
-    plt.title("Esiti delle azioni")
-    plt.xticks(rotation=0)
-    plt.tight_layout()
-    plt.show()
-PYTHON;
-}
-
 function export_contenuto(array $sessione, array $eventi, array $metriche, string $formato): string
 {
     return match ($formato) {
         'csv_excel' => export_contenuto_csv_excel($sessione, $eventi),
         'csv_python' => export_contenuto_csv_python($sessione, $eventi),
         'json' => export_contenuto_json($sessione, $eventi, $metriche),
-        'python' => export_contenuto_python($sessione),
+        'colab' => export_contenuto_notebook($sessione),
         default => throw new InvalidArgumentException('Formato di export non valido.'),
     };
 }

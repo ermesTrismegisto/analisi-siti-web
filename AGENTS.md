@@ -9,7 +9,7 @@ Regole di lavoro per il progetto "Analizzatore di usabilità web per la scuola".
 - Permettere modifiche drag and drop e con controlli: spostare e ridimensionare blocchi/immagini/video/bottoni, cambiare testo, colore testo, colore sfondo e dimensione carattere.
 - Analizzare pagine locali servite da XAMPP (`http://localhost/...` o `http://127.0.0.1/...`), scelte dal docente e copiate nella cartella del progetto quando serve.
 - Identificare l'utente solo con uno pseudonimo di sessione (nessuna registrazione, nessuna password). Lo pseudonimo può essere anche `AgenteAI` per la demo con Ego Lite.
-- Registrare nel backend eventi e metriche di usabilità per ogni sessione e produrre export per l'analisi (CSV, JSON e script Python per Google Colab).
+- Registrare nel backend eventi e metriche di usabilità per ogni sessione e produrre export per l'analisi (CSV, JSON e notebook `.ipynb` per Google Colab).
 - Supportare una demo didattica con Ego Lite: l'agente AI può usare l'editor (mouse, click, drag and drop) per migliorare accessibilità/usabilità; le azioni restano registrate come sessione `AgenteAI`.
 - Interfaccia in italiano, semplice, utilizzabile anche su smartphone.
 
@@ -29,7 +29,7 @@ Fuori perimetro di misurazione automatica: eye-tracking, biometria, analisi fisi
 - Frontend: HTML5 semantico, CSS moderno (Grid/Flexbox/variabili), Bootstrap 5.3, JavaScript ES modules (`type="module"`), `fetch()`, Alpine.js 3, interact.js, Chart.js 4.
 - Backend: PHP 8.0+ con API JSON e PDO.
 - Database: MySQL/MariaDB su XAMPP.
-- Export: CSV per Excel (`;`), CSV per Python (`,`), JSON, script Python `.py` per Google Colab (pandas/matplotlib).
+- Export: CSV per Excel (`;`), CSV per Python (`,`), JSON, notebook `.ipynb` per Google Colab (pandas/matplotlib).
 - Tutte le librerie sono locali nella cartella del progetto: nessun CDN o script remoto.
 
 ```text

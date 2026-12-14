@@ -334,8 +334,8 @@ function h(string $valore): string
                         <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=json">
                             JSON completo
                         </a>
-                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=python">
-                            Script Python per Colab
+                        <a class="pulsante pulsante-secondario pulsante-piccolo" href="api/export.php?id=<?= (int) $sessione['id'] ?>&formato=colab">
+                            Notebook Colab (.ipynb)
                         </a>
                     </div>
                 </div>

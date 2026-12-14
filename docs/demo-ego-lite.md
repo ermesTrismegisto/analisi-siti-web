@@ -29,7 +29,7 @@ La pagina demo contiene volutamente problemi: testo con contrasto basso, caratte
 7. Seleziona l'immagine e spostala con drag and drop (oppure con i pulsanti freccia).
 8. Correggi un elemento poco usabile: per esempio porta il testo a contrasto sufficiente e dimensione leggibile.
 9. Controlla il cruscotto: devono comparire eventi, punteggi e grafici.
-10. Scarica i 4 export (CSV Excel, CSV Python, JSON, script Python Colab).
+10. Scarica i 4 export (CSV Excel, CSV Python, JSON, notebook Colab `.ipynb`).
 
 ## Dati da osservare
 
@@ -46,7 +46,7 @@ La sessione `AgenteAI` è distinta nei dati perché il campo `pseudonimo` vale `
 
 1. Ripeti la stessa procedura con uno pseudonimo studente (es. `CoppiaA`).
 2. Esporta entrambe le sessioni.
-3. Confronta nel CSV/JSON o in Colab:
+3. Confronta nel CSV/JSON o in Colab: apri il notebook `.ipynb` di una sessione con *File → Carica notebook*, esegui tutto e, quando richiesto, carica insieme i JSON delle due sessioni:
    - numero eventi e tempo;
    - errori/annullamenti;
    - punteggio accessibilità dopo le correzioni;
