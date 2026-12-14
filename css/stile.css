@@ -199,6 +199,33 @@ main.contenitore {
     border-radius: var(--raggio);
 }
 
+/* Editor quasi a piena pagina: l'anteprima occupa l'altezza della finestra
+   e il pannello dei comandi resta accanto, con scorrimento interno. */
+.pagina-editor .contenitore {
+    width: min(100% - 2rem, 2000px);
+}
+
+.pagina-editor {
+    --altezza-editor: max(480px, calc(100vh - 2rem));
+}
+
+.pagina-editor .area-editor {
+    scroll-margin-top: 1rem;
+}
+
+.pagina-editor .anteprima-editor,
+.pagina-editor .anteprima-editor iframe {
+    height: var(--altezza-editor);
+}
+
+.pagina-editor .pannello-comandi {
+    position: sticky;
+    top: 1rem;
+    max-height: var(--altezza-editor);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 .pannello-comandi h2 {
     font-size: 1.1rem;
 }
@@ -403,6 +430,17 @@ main.contenitore {
     .anteprima-editor,
     .anteprima-editor iframe {
         min-height: 360px;
+    }
+
+    /* Su smartphone il pannello va sotto l'anteprima: niente altezza fissa. */
+    .pagina-editor {
+        --altezza-editor: max(360px, 75vh);
+    }
+
+    .pagina-editor .pannello-comandi {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
     }
 }
 

@@ -17,6 +17,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | 8 | Pulsante "Salva pagina": conservare le modifiche e mostrare la pagina salvata | fatto |
 | 9 | Notebook `.ipynb` per Colab al posto dello script `.py`: azioni, segnali di frustrazione e confronto tra sessioni | fatto |
 | 10 | Versioni della pagina: ogni salvataggio crea una nuova versione; pulsanti sempre visibili per riaprire nell'editor l'originale o una versione | fatto |
+| 11 | Anteprima dell'editor quasi a piena pagina, con il pannello dei comandi accanto a destra | fatto |
 
 ## Nota di perimetro
 
@@ -343,5 +344,27 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 - Ego Lite su server PHP locale, sessione `AgenteAI` #25: la vecchia copia del passo 8 compare come "Versione 1"; dopo una modifica al titolo "Salva nuova versione" crea la Versione 2, la apre (✓) e la aggiunge ai pulsanti. "Originale" riapre la pagina originale senza domande; con una modifica non salvata, "Versione 1" chiede conferma: con *Annulla* la modifica resta, con *OK* si apre la Versione 1. Ricaricando l'editor resta aperta la Versione 1 (`?versione=1`). Eventi registrati: `salva_pagina` con `versione: 2`, `apri_versione` con `originale` e `1`.
 - Mobile 360 px: nessuno scroll orizzontale, "Salva nuova versione" 309×45 px, pulsanti delle versioni 309×44 px.
 - Da fare: test con gli studenti.
+
+**Stato:** fatto
+
+## Passo 11 — Anteprima grande nell'editor
+
+**Obiettivo:** vedere più grande la pagina da modificare, quasi a piena pagina, mantenendo accanto il pannello dei comandi.
+
+**Scelta (decisa con il docente, 14/12/2026):** il pannello dei comandi resta a destra, largo 320 px.
+
+**File coinvolti:** `css/stile.css`, `tests/run.php`.
+
+**Funzionamento:**
+- Nell'editor il contenitore arriva fino a 2000 px (prima 1100 px): l'anteprima prende tutta la larghezza rimasta.
+- Anteprima alta quanto la finestra (`100vh - 2rem`, minimo 480 px); il pannello dei comandi ha la stessa altezza, resta fisso accanto (`sticky`) e scorre al suo interno.
+- Sotto gli 800 px il pannello va sotto l'anteprima (alta il 75% dello schermo, minimo 360 px) senza altezza fissa.
+
+**Test automatico:** CSS con contenitore largo, altezza dell'editor, pannello `sticky` con scorrimento interno e colonna comandi da 320 px.
+
+**Verifica eseguita:**
+- `php tests/run.php`: 440 verifiche, 0 fallite.
+- Ego Lite, sessione #25: anteprima 1215×868 px a 1600×900 (prima circa 764×480), 895×688 a 1280×720, 639×670 a 1024×702; pannello sempre a destra da 320 px, nessuno scroll orizzontale. Con il titolo selezionato il pannello (1488 px di contenuto) scorre al suo interno accanto all'anteprima; selezione e pulsanti di spostamento funzionano.
+- Mobile 360 px: anteprima 326×555 px, pannello sotto, nessuno scroll orizzontale.
 
 **Stato:** fatto
