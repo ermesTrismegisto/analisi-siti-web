@@ -22,11 +22,25 @@ if ($sessioneId === false || $sessioneId === null || $sessioneId <= 0) {
     risposta_testo(422, 'La sessione indicata non è valida.');
 }
 
-if (!pagina_salvata_esiste($sessioneId)) {
-    risposta_testo(404, 'Questa sessione non ha ancora una pagina salvata.');
+// Senza numero di versione si mostra l'ultima salvata.
+$versioneGrezza = $_GET['versione'] ?? null;
+if ($versioneGrezza === null || $versioneGrezza === '') {
+    $versione = ultima_versione_pagina($sessioneId);
+    if ($versione === null) {
+        risposta_testo(404, 'Questa sessione non ha ancora una pagina salvata.');
+    }
+} else {
+    $numero = filter_var($versioneGrezza, FILTER_VALIDATE_INT);
+    if ($numero === false || $numero <= 0) {
+        risposta_testo(422, 'La versione indicata non è valida.');
+    }
+    $versione = trova_versione_pagina($sessioneId, $numero);
+    if ($versione === null) {
+        risposta_testo(404, 'Questa versione della pagina non esiste.');
+    }
 }
 
 header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
-readfile(percorso_pagina_salvata($sessioneId));
+readfile(percorso_versione_pagina($sessioneId, $versione['numero']));

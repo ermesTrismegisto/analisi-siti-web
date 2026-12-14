@@ -15,6 +15,7 @@ function tipi_evento_validi(): array
         'errore',
         'compito',
         'salva_pagina',
+        'apri_versione',
     ];
 }
 

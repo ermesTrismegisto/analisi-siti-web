@@ -43,25 +43,31 @@ try {
     }
 
     $pulita = pulisci_html_pagina($html, $urlOriginale);
-    $byte = salva_pagina_sessione($sessioneId, $pulita);
-    $nomeFile = basename(percorso_pagina_salvata($sessioneId));
+    $versione = salva_nuova_versione($sessioneId, $pulita);
+    $nomeFile = basename(percorso_versione_pagina($sessioneId, $versione['numero']));
 
     salva_evento(
         $pdo,
         $sessioneId,
         'salva_pagina',
         'pagina',
-        json_encode(['file' => $nomeFile, 'byte' => $byte], JSON_UNESCAPED_UNICODE),
+        json_encode(
+            ['file' => $nomeFile, 'byte' => $versione['byte'], 'versione' => $versione['numero']],
+            JSON_UNESCAPED_UNICODE
+        ),
         'ok'
     );
 
+    $descrizione = descrivi_versione_pagina($sessioneId, $versione);
     risposta_json(201, [
         'ok' => true,
         'sessione_id' => $sessioneId,
+        'versione' => $versione['numero'],
         'file' => $nomeFile,
-        'byte' => $byte,
-        'url' => url_pagina_salvata($sessioneId),
-        'salvato_il' => date('Y-m-d H:i:s', data_pagina_salvata($sessioneId) ?? time()),
+        'byte' => $versione['byte'],
+        'url' => $descrizione['url'],
+        'salvato_il' => date('Y-m-d H:i:s', $versione['data']),
+        'versione_salvata' => $descrizione,
     ]);
 } catch (InvalidArgumentException $e) {
     risposta_json(422, errore_json($e->getMessage()));

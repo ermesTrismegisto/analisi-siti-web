@@ -2,6 +2,7 @@
 import { salvaEvento, salvaPagina } from './api.js';
 import { creaGestoreGeometria, LIMITI_GEOMETRIA } from './dragdrop.js';
 import { serializzaPagina, dimensioneInByte, DIMENSIONE_MASSIMA_PAGINA } from './salva-pagina.js';
+import { creaGestoreVersioni } from './versioni-pagina.js';
 
 const iframe = document.querySelector('#anteprima-pagina');
 const areaEditor = document.querySelector('#editor');
@@ -44,8 +45,10 @@ const avvisoTarget = document.querySelector('#avviso-target');
 const statoSalvataggio = document.querySelector('#stato-salvataggio');
 const pulsanteSalvaPagina = document.querySelector('#salva-pagina');
 const statoPagina = document.querySelector('#stato-pagina');
-const versionePagina = document.querySelector('#versione-pagina');
+const nomeVersioneAttiva = document.querySelector('#nome-versione-attiva');
 const linkPaginaSalvata = document.querySelector('#apri-pagina-salvata');
+const elencoVersioni = document.querySelector('#elenco-versioni');
+const avvisoNessunaVersione = document.querySelector('#nessuna-versione');
 
 const SELEZIONI_BLOCCO = [
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'img', 'svg', 'button', 'a',
@@ -1051,20 +1054,49 @@ function oraBreve(data) {
     return data.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 }
 
-function mostraPaginaSalvata(url) {
-    if (linkPaginaSalvata) {
-        linkPaginaSalvata.href = url;
-        linkPaginaSalvata.hidden = false;
-    }
-    if (versionePagina) {
-        versionePagina.textContent = 'Stai modificando la versione salvata alle ' + oraBreve(new Date()) + '.';
+// Prima di aprire un'altra versione: le modifiche non salvate andrebbero perse.
+function confermaCambioVersione() {
+    registraRegolazioneInAttesa();
+    if (modificheNonSalvate && !window.confirm(
+        'Ci sono modifiche non salvate: se apri un\'altra versione le perdi. Vuoi continuare?'
+    )) {
+        return false;
     }
 
-    // L'anteprima ricarica la copia salvata: lo studente vede esattamente cosa è stato conservato.
-    if (iframe) {
-        iframe.src = url;
+    deseleziona();
+    modificheNonSalvate = false;
+    mostraStatoPagina('');
+    return true;
+}
+
+async function registraAperturaVersione(numero) {
+    if (!idSessione) {
+        return;
+    }
+
+    try {
+        await salvaEvento({
+            sessione_id: idSessione,
+            tipo: 'apri_versione',
+            target: 'pagina',
+            valore: JSON.stringify({ versione: numero === 0 ? 'originale' : numero }),
+            esito: 'ok'
+        });
+        notificaEventoSalvato();
+    } catch (errore) {
+        // La versione è comunque aperta: l'evento mancante non blocca lo studente.
     }
 }
+
+const gestoreVersioni = creaGestoreVersioni({
+    elenco: elencoVersioni,
+    nomeAttiva: nomeVersioneAttiva,
+    linkNuovaScheda: linkPaginaSalvata,
+    avvisoNessuna: avvisoNessunaVersione,
+    iframe,
+    primaDiCambiare: confermaCambioVersione,
+    dopoCambio: registraAperturaVersione
+});
 
 async function salvaPaginaCorrente() {
     if (!idSessione || !documentoAnteprima) {
@@ -1096,8 +1128,13 @@ async function salvaPaginaCorrente() {
         const risultato = await salvaPagina(idSessione, html);
         modificheNonSalvate = false;
         notificaEventoSalvato();
-        mostraStatoPagina('Pagina salvata alle ' + oraBreve(new Date()) + '. Nell\'anteprima vedi la versione salvata.');
-        mostraPaginaSalvata(risultato.url);
+        const versione = risultato.versione_salvata;
+        mostraStatoPagina(versione.etichetta + ' salvata alle ' + oraBreve(new Date()) + '. Nell\'anteprima vedi la versione salvata.');
+        if (gestoreVersioni) {
+            gestoreVersioni.mostraNuovaVersione(versione);
+        } else {
+            iframe.src = versione.url;
+        }
     } catch (errore) {
         mostraStatoPagina('Pagina non salvata: ' + errore.message, true);
     } finally {

@@ -16,6 +16,7 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 | 7 | Demo Ego Lite con sessione `AgenteAI` e verifica finale | fatto |
 | 8 | Pulsante "Salva pagina": conservare le modifiche e mostrare la pagina salvata | fatto |
 | 9 | Notebook `.ipynb` per Colab al posto dello script `.py`: azioni, segnali di frustrazione e confronto tra sessioni | fatto |
+| 10 | Versioni della pagina: ogni salvataggio crea una nuova versione; pulsanti sempre visibili per riaprire nell'editor l'originale o una versione | fatto |
 
 ## Nota di perimetro
 
@@ -307,5 +308,40 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 - Casi limite eseguiti: solo CSV (azioni e segnali, punteggi non disponibili con messaggio), sessione senza eventi (nessun grafico vuoto, livello di frustrazione non mostrato come "alto").
 - Ego Lite: download dal pulsante "Notebook Colab (.ipynb)" dell'editor → `sessione-agenteai-25-colab.ipynb`, eseguito senza errori con il JSON della sessione. Mobile 360 px: nessuno scroll orizzontale, 4 pulsanti export 317×44 px.
 - Da fare: apertura reale in Google Colab (*File → Carica notebook*) con account della scuola; test con gli studenti.
+
+**Stato:** fatto
+
+## Passo 10 — Versioni della pagina modificata
+
+**Obiettivo:** salvare ogni volta una nuova versione completa della pagina modificata e poterla riaprire nell'editor, così come l'originale, con pulsanti sempre visibili.
+
+**Scelte (decise con il docente, 14/12/2026):** si riapre nell'editor (non da una pagina separata); la versione salvata resta nell'app e usa CSS e immagini della pagina originale tramite `<base>`; ogni salvataggio crea una nuova versione e le precedenti restano. Sostituisce la scelta del passo 8 "una copia per sessione".
+
+**File coinvolti:** `inc/pagine.php`, `api/salva-pagina.php`, `pagina-salvata.php`, `editor.php`, `js/versioni-pagina.js`, `js/editor.js`, `css/stile.css`, `inc/eventi.php`, `inc/notebook.php`, `tests/run.php`, `DECISIONI.md`.
+
+**Funzionamento:**
+- "Salva nuova versione" crea `pagine-salvate/sessione-<id>-v<N>.html` (massimo 30 versioni per sessione); la copia unica del passo 8 (`sessione-<id>.html`) diventa automaticamente la Versione 1.
+- Nella barra "Salva e riapri le versioni" i pulsanti "Originale", "Versione 1", "Versione 2"... riaprono la versione nell'anteprima per continuare a modificarla; la versione aperta è evidenziata (✓, `aria-pressed`). Se ci sono modifiche non salvate l'editor chiede conferma prima di cambiare.
+- `editor.php?id=<id>&versione=<N|originale>` riapre la versione scelta anche dopo una ricarica; senza parametro si apre l'ultima versione salvata (o l'originale se non ce ne sono).
+- `pagina-salvata.php?id=<id>&versione=<N>` mostra una versione (senza numero: l'ultima); restano i link "Apri la versione / l'originale in una nuova scheda".
+- Nuovo evento `apri_versione` (`{"versione": N}` oppure `"originale"`); `salva_pagina` registra anche il numero di versione.
+
+**Test automatico:**
+- Nomi file sicuri per versione, id e numero non validi rifiutati; la versione 1 resta invariata dopo il secondo salvataggio; elenco in ordine; limite di 30 versioni; migrazione della copia del passo 8.
+- API: primo salvataggio → versione 1, secondo → versione 2, con dati della versione per l'editor.
+- `pagina-salvata.php`: versione 1 invariata, ultima versione senza numero, 404 per versione inesistente, 422 per versione manipolata.
+- Editor: pulsante "Originale" attivo senza versioni; con versioni pulsanti Originale/Versione 1/Versione 2 e anteprima dell'ultima; `versione=1`, `versione=originale` e versione inesistente (apre l'ultima con avviso).
+- JS e CSS: conferma prima di perdere modifiche, evento `apri_versione`, pulsanti da 44 px.
+
+**User test (Ego Lite):** salvare una nuova versione, riaprire l'originale e una versione precedente, cambiare versione con modifiche non salvate, ricaricare l'editor.
+**User test (studenti):** capire quale versione stanno modificando e tornare a una versione precedente.
+**Mobile 360 px:** pulsanti delle versioni a tutta larghezza, alti almeno 44 px.
+**Commit:** `passo 10: versioni della pagina riaperte nell'editor`
+
+**Verifica eseguita:**
+- `php tests/run.php`: 439 verifiche, 0 fallite.
+- Ego Lite su server PHP locale, sessione `AgenteAI` #25: la vecchia copia del passo 8 compare come "Versione 1"; dopo una modifica al titolo "Salva nuova versione" crea la Versione 2, la apre (✓) e la aggiunge ai pulsanti. "Originale" riapre la pagina originale senza domande; con una modifica non salvata, "Versione 1" chiede conferma: con *Annulla* la modifica resta, con *OK* si apre la Versione 1. Ricaricando l'editor resta aperta la Versione 1 (`?versione=1`). Eventi registrati: `salva_pagina` con `versione: 2`, `apri_versione` con `originale` e `1`.
+- Mobile 360 px: nessuno scroll orizzontale, "Salva nuova versione" 309×45 px, pulsanti delle versioni 309×44 px.
+- Da fare: test con gli studenti.
 
 **Stato:** fatto

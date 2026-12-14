@@ -16,35 +16,113 @@ function cartella_pagine_salvate(): string
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'pagine-salvate';
 }
 
-function percorso_pagina_salvata(int $sessioneId): string
+// Ogni salvataggio crea una nuova versione: sessione-<id>-v<numero>.html.
+const PAGINA_VERSIONI_MASSIME = 30;
+
+function controlla_id_sessione(int $sessioneId): void
 {
     if ($sessioneId <= 0) {
         throw new InvalidArgumentException('La sessione indicata non è valida.');
     }
+}
 
-    // Il nome file dipende solo dall'id numerico: nessun input testuale nel percorso.
+function percorso_versione_pagina(int $sessioneId, int $numero): string
+{
+    controlla_id_sessione($sessioneId);
+    if ($numero <= 0) {
+        throw new InvalidArgumentException('La versione indicata non è valida.');
+    }
+
+    // Il nome file dipende solo da numeri: nessun input testuale nel percorso.
+    return cartella_pagine_salvate() . DIRECTORY_SEPARATOR
+        . 'sessione-' . $sessioneId . '-v' . $numero . '.html';
+}
+
+// Copia unica creata dal passo 8, prima delle versioni.
+function percorso_pagina_precedente(int $sessioneId): string
+{
+    controlla_id_sessione($sessioneId);
     return cartella_pagine_salvate() . DIRECTORY_SEPARATOR . 'sessione-' . $sessioneId . '.html';
+}
+
+function migra_pagina_precedente(int $sessioneId): void
+{
+    $vecchia = percorso_pagina_precedente($sessioneId);
+    $prima = percorso_versione_pagina($sessioneId, 1);
+
+    if (is_file($vecchia) && !is_file($prima)) {
+        @rename($vecchia, $prima);
+        clearstatcache(true, $prima);
+    }
+}
+
+function elenca_versioni_pagina(int $sessioneId): array
+{
+    controlla_id_sessione($sessioneId);
+    migra_pagina_precedente($sessioneId);
+
+    $cartella = cartella_pagine_salvate();
+    $nomi = is_dir($cartella) ? (scandir($cartella) ?: []) : [];
+    $schema = '/^sessione-' . $sessioneId . '-v([1-9][0-9]{0,5})\.html$/';
+    $versioni = [];
+
+    foreach ($nomi as $nome) {
+        if (preg_match($schema, $nome, $parti) !== 1) {
+            continue;
+        }
+
+        $percorso = $cartella . DIRECTORY_SEPARATOR . $nome;
+        $versioni[] = [
+            'numero' => (int) $parti[1],
+            'data' => (int) (filemtime($percorso) ?: 0),
+            'byte' => (int) (filesize($percorso) ?: 0),
+        ];
+    }
+
+    usort($versioni, static fn (array $a, array $b): int => $a['numero'] <=> $b['numero']);
+    return $versioni;
+}
+
+function trova_versione_pagina(int $sessioneId, int $numero): ?array
+{
+    foreach (elenca_versioni_pagina($sessioneId) as $versione) {
+        if ($versione['numero'] === $numero) {
+            return $versione;
+        }
+    }
+
+    return null;
+}
+
+function ultima_versione_pagina(int $sessioneId): ?array
+{
+    $versioni = elenca_versioni_pagina($sessioneId);
+    return $versioni === [] ? null : $versioni[count($versioni) - 1];
 }
 
 function pagina_salvata_esiste(int $sessioneId): bool
 {
-    return $sessioneId > 0 && is_file(percorso_pagina_salvata($sessioneId));
+    return $sessioneId > 0 && ultima_versione_pagina($sessioneId) !== null;
 }
 
-function data_pagina_salvata(int $sessioneId): ?int
+function url_versione_pagina(int $sessioneId, int $numero): string
 {
-    if (!pagina_salvata_esiste($sessioneId)) {
-        return null;
-    }
-
-    $data = filemtime(percorso_pagina_salvata($sessioneId));
-    return $data === false ? null : $data;
+    return 'pagina-salvata.php?id=' . $sessioneId . '&versione=' . $numero;
 }
 
-function url_pagina_salvata(int $sessioneId): string
+// Dati di una versione pronti per l'editor e per le risposte JSON.
+function descrivi_versione_pagina(int $sessioneId, array $versione): array
 {
-    $versione = data_pagina_salvata($sessioneId) ?? 0;
-    return 'pagina-salvata.php?id=' . $sessioneId . '&v=' . $versione;
+    $numero = (int) $versione['numero'];
+    $data = (int) $versione['data'];
+
+    return [
+        'numero' => $numero,
+        'etichetta' => 'Versione ' . $numero,
+        'data_breve' => date('d/m H:i', $data),
+        'descrizione' => 'Versione ' . $numero . ', salvata il ' . date('d/m/Y', $data) . ' alle ' . date('H:i', $data),
+        'url' => url_versione_pagina($sessioneId, $numero),
+    ];
 }
 
 function normalizza_valore_url(string $valore): string
@@ -210,30 +288,48 @@ function pulisci_html_pagina(string $html, string $urlBase): string
     return "<!DOCTYPE html>\n" . $documento->saveHTML($documento->documentElement) . "\n";
 }
 
-function salva_pagina_sessione(int $sessioneId, string $htmlPulito): int
+function salva_nuova_versione(int $sessioneId, string $htmlPulito): array
 {
-    $percorso = percorso_pagina_salvata($sessioneId);
-    $cartella = dirname($percorso);
+    controlla_id_sessione($sessioneId);
+    $cartella = cartella_pagine_salvate();
 
     if (!is_dir($cartella) && !mkdir($cartella, 0775, true) && !is_dir($cartella)) {
         throw new RuntimeException('Cartella delle pagine salvate non disponibile.');
     }
 
-    // Scrittura su file temporaneo e rinomina: niente pagine salvate a metà.
-    $temporaneo = $percorso . '.tmp';
-    $byte = file_put_contents($temporaneo, $htmlPulito, LOCK_EX);
-    if ($byte === false) {
-        throw new RuntimeException('Scrittura della pagina non riuscita.');
+    // Il blocco evita che due salvataggi contemporanei usino lo stesso numero di versione.
+    $blocco = fopen($cartella . DIRECTORY_SEPARATOR . 'sessione-' . $sessioneId . '.lock', 'c');
+    if ($blocco === false || !flock($blocco, LOCK_EX)) {
+        throw new RuntimeException('Salvataggio della versione non riuscito.');
     }
 
-    if (is_file($percorso)) {
-        unlink($percorso);
-    }
-    if (!rename($temporaneo, $percorso)) {
-        @unlink($temporaneo);
-        throw new RuntimeException('Scrittura della pagina non riuscita.');
-    }
+    try {
+        $versioni = elenca_versioni_pagina($sessioneId);
+        if (count($versioni) >= PAGINA_VERSIONI_MASSIME) {
+            throw new InvalidArgumentException(
+                'Hai già salvato ' . PAGINA_VERSIONI_MASSIME . ' versioni di questa pagina: è il massimo per una sessione.'
+            );
+        }
 
-    clearstatcache(true, $percorso);
-    return $byte;
+        $numero = $versioni === [] ? 1 : $versioni[count($versioni) - 1]['numero'] + 1;
+        $percorso = percorso_versione_pagina($sessioneId, $numero);
+
+        // Scrittura su file temporaneo e rinomina: niente pagine salvate a metà.
+        $temporaneo = $percorso . '.tmp';
+        $byte = file_put_contents($temporaneo, $htmlPulito, LOCK_EX);
+        if ($byte === false || !rename($temporaneo, $percorso)) {
+            @unlink($temporaneo);
+            throw new RuntimeException('Scrittura della pagina non riuscita.');
+        }
+
+        clearstatcache(true, $percorso);
+        return [
+            'numero' => $numero,
+            'data' => (int) (filemtime($percorso) ?: time()),
+            'byte' => $byte,
+        ];
+    } finally {
+        flock($blocco, LOCK_UN);
+        fclose($blocco);
+    }
 }

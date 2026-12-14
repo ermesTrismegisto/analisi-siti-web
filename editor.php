@@ -10,7 +10,10 @@ $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $sessione = null;
 $errore = '';
 $urlIframe = '';
-$dataSalvataggio = null;
+$urlOriginale = '';
+$versioni = [];
+$versioneAttiva = null;
+$avvisoVersione = '';
 
 if ($id === false || $id === null || $id <= 0) {
     $errore = 'Nessuna sessione selezionata. Torna alla home per iniziare.';
@@ -25,12 +28,13 @@ if ($id === false || $id === null || $id <= 0) {
         } elseif (!valida_url_locale((string) $sessione['url'])) {
             $errore = 'L\'URL salvato non è una pagina locale. Torna alla home e usa localhost o 127.0.0.1.';
         } else {
-            $urlIframe = url_per_iframe((string) $sessione['url']);
-            $dataSalvataggio = data_pagina_salvata($id);
-            if ($dataSalvataggio !== null) {
-                // Se esiste una copia salvata, si riprende il lavoro da quella.
-                $urlIframe = h(url_pagina_salvata($id));
-            }
+            $urlOriginale = url_per_iframe((string) $sessione['url']);
+            $versioni = array_map(
+                static fn (array $versione): array => descrivi_versione_pagina($id, $versione),
+                elenca_versioni_pagina($id)
+            );
+            [$versioneAttiva, $avvisoVersione] = scegli_versione_attiva($versioni, $_GET['versione'] ?? null);
+            $urlIframe = $versioneAttiva === null ? $urlOriginale : h($versioneAttiva['url']);
         }
     } catch (PDOException $e) {
         error_log('Errore lettura sessione v2: ' . $e->getMessage());
@@ -41,6 +45,28 @@ if ($id === false || $id === null || $id <= 0) {
 function h(string $valore): string
 {
     return htmlspecialchars($valore, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// Versione da aprire: quella richiesta, altrimenti l'ultima salvata, altrimenti l'originale.
+function scegli_versione_attiva(array $versioni, mixed $richiesta): array
+{
+    $ultima = $versioni === [] ? null : $versioni[count($versioni) - 1];
+
+    if ($richiesta === 'originale') {
+        return [null, ''];
+    }
+    if ($richiesta === null || $richiesta === '') {
+        return [$ultima, ''];
+    }
+
+    $numero = filter_var($richiesta, FILTER_VALIDATE_INT);
+    foreach ($versioni as $versione) {
+        if ($numero !== false && $versione['numero'] === $numero) {
+            return [$versione, ''];
+        }
+    }
+
+    return [$ultima, 'La versione richiesta non esiste: ho aperto ' . ($ultima === null ? 'la pagina originale.' : 'l\'ultima versione salvata.')];
 }
 ?>
 <!doctype html>
@@ -79,32 +105,59 @@ function h(string $valore): string
 
             <section class="barra-salvataggio" id="barra-salvataggio" aria-labelledby="titolo-salvataggio">
                 <div class="testo-salvataggio">
-                    <h2 id="titolo-salvataggio">Salva le modifiche</h2>
+                    <h2 id="titolo-salvataggio">Salva e riapri le versioni</h2>
                     <p id="versione-pagina" class="nota">
-                        <?php if ($dataSalvataggio !== null): ?>
-                            Stai modificando la versione salvata il <?= h(date('d/m/Y \a\l\l\e H:i', $dataSalvataggio)) ?>.
-                        <?php else: ?>
-                            Stai modificando la pagina originale. Salva per conservare i cambiamenti.
-                        <?php endif; ?>
+                        Stai modificando:
+                        <strong id="nome-versione-attiva"><?= $versioneAttiva === null ? 'la pagina originale' : h($versioneAttiva['descrizione']) ?></strong>.
                     </p>
-                    <p id="stato-pagina" class="stato-salvataggio" role="status" aria-live="polite"></p>
+                    <p id="stato-pagina" class="stato-salvataggio" role="status" aria-live="polite"><?= h($avvisoVersione) ?></p>
                 </div>
                 <div class="azioni-salvataggio">
-                    <button type="button" id="salva-pagina" class="pulsante">Salva pagina</button>
+                    <button type="button" id="salva-pagina" class="pulsante">Salva nuova versione</button>
                     <a
                         id="apri-pagina-salvata"
                         class="pulsante pulsante-secondario pulsante-piccolo"
-                        href="<?= $dataSalvataggio !== null ? h(url_pagina_salvata((int) $sessione['id'])) : '#' ?>"
+                        href="<?= $versioneAttiva !== null ? h($versioneAttiva['url']) : '#' ?>"
                         target="_blank"
                         rel="noopener"
-                        <?= $dataSalvataggio === null ? 'hidden' : '' ?>
-                    >Apri la pagina salvata</a>
+                        <?= $versioneAttiva === null ? 'hidden' : '' ?>
+                    >Apri la versione in una nuova scheda</a>
                     <a
                         class="pulsante pulsante-secondario pulsante-piccolo"
-                        href="<?= url_per_iframe((string) $sessione['url']) ?>"
+                        href="<?= $urlOriginale ?>"
                         target="_blank"
                         rel="noopener"
-                    >Apri l'originale</a>
+                    >Apri l'originale in una nuova scheda</a>
+                </div>
+                <div class="versioni-pagina">
+                    <h3 id="titolo-versioni">Riapri nell'editor</h3>
+                    <ul id="elenco-versioni" class="elenco-versioni" aria-labelledby="titolo-versioni">
+                        <li>
+                            <button
+                                type="button"
+                                class="pulsante-versione"
+                                data-versione="0"
+                                data-url="<?= $urlOriginale ?>"
+                                data-descrizione="la pagina originale"
+                                aria-pressed="<?= $versioneAttiva === null ? 'true' : 'false' ?>"
+                            >Originale</button>
+                        </li>
+                        <?php foreach ($versioni as $versione): ?>
+                            <li>
+                                <button
+                                    type="button"
+                                    class="pulsante-versione"
+                                    data-versione="<?= (int) $versione['numero'] ?>"
+                                    data-url="<?= h($versione['url']) ?>"
+                                    data-descrizione="<?= h($versione['descrizione']) ?>"
+                                    aria-pressed="<?= $versioneAttiva !== null && $versioneAttiva['numero'] === $versione['numero'] ? 'true' : 'false' ?>"
+                                ><?= h($versione['etichetta']) ?> <span class="data-versione"><?= h($versione['data_breve']) ?></span></button>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p id="nessuna-versione" class="nota" <?= $versioni !== [] ? 'hidden' : '' ?>>
+                        Nessuna versione salvata: premi «Salva nuova versione» per conservare le modifiche.
+                    </p>
                 </div>
             </section>
 

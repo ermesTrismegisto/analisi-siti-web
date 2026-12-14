@@ -290,6 +290,7 @@ $fileRichiesti = [
     'pagine-salvate/.gitkeep',
     'pagine-salvate/.htaccess',
     'js/salva-pagina.js',
+    'js/versioni-pagina.js',
     'report/.gitkeep',
     'pagine-prova/demo-agente.html',
     'docs/demo-ego-lite.md',
@@ -352,6 +353,31 @@ verifica(
 );
 verifica('JS api: funzione salvaPagina', str_contains($jsApi, 'export async function salvaPagina') && str_contains($jsApi, 'api/salva-pagina.php'));
 $jsSalvaPagina = (string) file_get_contents(percorso($radice, 'js/salva-pagina.js'));
+$jsVersioni = (string) file_get_contents(percorso($radice, 'js/versioni-pagina.js'));
+verifica(
+    'JS versioni: riapre nell editor la versione scelta',
+    str_contains($jsVersioni, 'export function creaGestoreVersioni')
+    && str_contains($jsVersioni, "button[data-versione]")
+    && str_contains($jsVersioni, 'iframe.src = pulsante.dataset.url')
+    && str_contains($jsVersioni, "setAttribute('aria-pressed'")
+    && str_contains($jsVersioni, "searchParams.set('versione'")
+    && str_contains($jsVersioni, 'primaDiCambiare()')
+);
+verifica(
+    'JS editor: conferma prima di perdere modifiche e registra l apertura',
+    str_contains($jsEditor, "from './versioni-pagina.js'")
+    && str_contains($jsEditor, 'function confermaCambioVersione')
+    && str_contains($jsEditor, 'window.confirm(')
+    && str_contains($jsEditor, "tipo: 'apri_versione'")
+    && str_contains($jsEditor, 'gestoreVersioni.mostraNuovaVersione(versione)')
+);
+verifica(
+    'CSS: pulsanti delle versioni da 44 px e versione aperta evidenziata',
+    str_contains($css, '.pulsante-versione')
+    && str_contains($css, '.pulsante-versione[aria-pressed="true"]')
+    && str_contains($css, '.elenco-versioni')
+    && preg_match('/\.pulsante-versione \{[^}]*min-height: var\(--target-minimo\)/s', $css) === 1
+);
 verifica(
     'JS salva pagina: rimuove le tracce dell editor',
     str_contains($jsSalvaPagina, '#stile-editor-v2')
@@ -658,15 +684,23 @@ $cartellaPagineTest = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'analisi-pagine
 putenv('ANALISI_PAGINE_SALVATE=' . $cartellaPagineTest);
 
 verifica('Pagine salvate: cartella configurabile per i test', cartella_pagine_salvate() === $cartellaPagineTest);
-verifica('Pagine salvate: nome file sicuro', basename(percorso_pagina_salvata(7)) === 'sessione-7.html');
+verifica('Pagine salvate: nome file sicuro per versione', basename(percorso_versione_pagina(7, 3)) === 'sessione-7-v3.html');
 $idNonValidoRifiutato = false;
 try {
-    percorso_pagina_salvata(0);
+    percorso_versione_pagina(0, 1);
 } catch (InvalidArgumentException $e) {
     $idNonValidoRifiutato = true;
 }
 verifica('Pagine salvate: id non valido rifiutato', $idNonValidoRifiutato);
+$versioneNonValidaRifiutata = false;
+try {
+    percorso_versione_pagina(7, 0);
+} catch (InvalidArgumentException $e) {
+    $versioneNonValidaRifiutata = true;
+}
+verifica('Pagine salvate: numero di versione non valido rifiutato', $versioneNonValidaRifiutata);
 verifica('Pagine salvate: tipo evento salva_pagina previsto', in_array('salva_pagina', tipi_evento_validi(), true));
+verifica('Pagine salvate: tipo evento apri_versione previsto', in_array('apri_versione', tipi_evento_validi(), true));
 
 $casiRisorsa = [
     ['base.js', true],
@@ -743,14 +777,47 @@ try {
 }
 verifica('Pulizia pagina: URL originale esterno rifiutato', $baseEsternaRifiutata);
 
-$byteSalvati = salva_pagina_sessione(7, $htmlPulito);
-verifica('Salvataggio pagina: file scritto', $byteSalvati === strlen($htmlPulito) && pagina_salvata_esiste(7));
-verifica('Salvataggio pagina: contenuto identico', file_get_contents(percorso_pagina_salvata(7)) === $htmlPulito);
-salva_pagina_sessione(7, str_replace('Perché', 'Ecco perché', $htmlPulito));
-verifica('Salvataggio pagina: nuovo salvataggio sostituisce il file', str_contains((string) file_get_contents(percorso_pagina_salvata(7)), 'Ecco perché'));
-verifica('Salvataggio pagina: nessun file temporaneo residuo', !is_file(percorso_pagina_salvata(7) . '.tmp'));
-verifica('Salvataggio pagina: URL con versione', str_starts_with(url_pagina_salvata(7), 'pagina-salvata.php?id=7&v='));
-verifica('Salvataggio pagina: sessione senza copia', !pagina_salvata_esiste(8) && data_pagina_salvata(8) === null);
+// Passo 10: ogni salvataggio crea una nuova versione, le precedenti restano.
+$primaVersione = salva_nuova_versione(7, $htmlPulito);
+verifica('Salvataggio pagina: prima versione scritta', $primaVersione['numero'] === 1 && $primaVersione['byte'] === strlen($htmlPulito) && pagina_salvata_esiste(7));
+verifica('Salvataggio pagina: contenuto identico', file_get_contents(percorso_versione_pagina(7, 1)) === $htmlPulito);
+$secondaVersione = salva_nuova_versione(7, str_replace('Perché', 'Ecco perché', $htmlPulito));
+verifica('Salvataggio pagina: nuovo salvataggio crea la versione 2', $secondaVersione['numero'] === 2 && str_contains((string) file_get_contents(percorso_versione_pagina(7, 2)), 'Ecco perché'));
+verifica('Salvataggio pagina: la versione 1 resta invariata', file_get_contents(percorso_versione_pagina(7, 1)) === $htmlPulito);
+verifica('Salvataggio pagina: elenco versioni in ordine', array_column(elenca_versioni_pagina(7), 'numero') === [1, 2]);
+verifica('Salvataggio pagina: ultima versione', (ultima_versione_pagina(7)['numero'] ?? 0) === 2 && trova_versione_pagina(7, 9) === null);
+verifica('Salvataggio pagina: nessun file temporaneo residuo', !is_file(percorso_versione_pagina(7, 2) . '.tmp'));
+verifica('Salvataggio pagina: URL della versione', url_versione_pagina(7, 2) === 'pagina-salvata.php?id=7&versione=2');
+$descrizioneVersione = descrivi_versione_pagina(7, $secondaVersione);
+verifica(
+    'Salvataggio pagina: descrizione della versione per l editor',
+    $descrizioneVersione['etichetta'] === 'Versione 2'
+    && str_starts_with($descrizioneVersione['descrizione'], 'Versione 2, salvata il ')
+    && $descrizioneVersione['url'] === 'pagina-salvata.php?id=7&versione=2'
+);
+verifica('Salvataggio pagina: sessione senza copia', !pagina_salvata_esiste(8) && elenca_versioni_pagina(8) === []);
+
+// La copia unica del passo 8 diventa la versione 1.
+file_put_contents(percorso_pagina_precedente(9), $htmlPulito);
+verifica(
+    'Salvataggio pagina: copia del passo 8 riconosciuta come versione 1',
+    array_column(elenca_versioni_pagina(9), 'numero') === [1]
+    && !is_file(percorso_pagina_precedente(9))
+    && file_get_contents(percorso_versione_pagina(9, 1)) === $htmlPulito
+);
+
+for ($numeroVersione = 3; $numeroVersione <= PAGINA_VERSIONI_MASSIME; $numeroVersione++) {
+    salva_nuova_versione(7, $htmlPulito);
+}
+$limiteVersioni = false;
+try {
+    salva_nuova_versione(7, $htmlPulito);
+} catch (InvalidArgumentException $e) {
+    $limiteVersioni = str_contains($e->getMessage(), (string) PAGINA_VERSIONI_MASSIME);
+}
+verifica('Salvataggio pagina: massimo ' . PAGINA_VERSIONI_MASSIME . ' versioni per sessione', $limiteVersioni && count(elenca_versioni_pagina(7)) === PAGINA_VERSIONI_MASSIME);
+// Le sessioni del database di test possono avere gli stessi id: si riparte da una cartella vuota.
+elimina_cartella($cartellaPagineTest);
 
 $metricheSoloSalvataggio = calcola_metriche(
     ['id' => 1, 'pseudonimo' => 'CoppiaA', 'url' => $urlBasePagina, 'creato_il' => '2026-12-09 10:00:00'],
@@ -1553,6 +1620,13 @@ try {
         verifica('Editor: pulsante Salva pagina presente', str_contains($risposta['corpo'], 'id="salva-pagina"') && str_contains($risposta['corpo'], 'id="stato-pagina"'));
         verifica('Editor senza salvataggio: anteprima della pagina originale', str_contains($risposta['corpo'], 'src="' . $urlLocale . '"'));
         verifica('Editor senza salvataggio: link alla copia nascosto', preg_match('/id="apri-pagina-salvata"[^>]*hidden/s', $risposta['corpo']) === 1);
+        verifica(
+            'Editor senza salvataggio: pulsante Originale attivo e messaggio senza versioni',
+            preg_match('/data-versione="0"[^>]*aria-pressed="true"[^>]*>Originale</s', $risposta['corpo']) === 1
+            && preg_match('/id="nessuna-versione"[^>]*hidden/s', $risposta['corpo']) === 0
+            && str_contains($risposta['corpo'], 'Salva nuova versione')
+            && str_contains($risposta['corpo'], 'la pagina originale')
+        );
 
         $htmlDaSalvare = '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Base</title></head><body>'
             . '<h1 style="font-size: 30px; color: #111111;">Titolo più leggibile</h1>'
@@ -1564,10 +1638,15 @@ try {
         $jsonPagina = $risposta['json'];
         verifica('API salva pagina: status 201', $risposta['stato'] === 201);
         verifica('API salva pagina: risposta ok', is_array($jsonPagina) && ($jsonPagina['ok'] ?? false) === true);
-        verifica('API salva pagina: file per sessione', ($jsonPagina['file'] ?? '') === 'sessione-' . $idSessione . '.html');
-        verifica('API salva pagina: URL della copia', str_starts_with((string) ($jsonPagina['url'] ?? ''), 'pagina-salvata.php?id=' . $idSessione . '&v='));
+        verifica('API salva pagina: file della versione 1', ($jsonPagina['file'] ?? '') === 'sessione-' . $idSessione . '-v1.html' && ($jsonPagina['versione'] ?? 0) === 1);
+        verifica('API salva pagina: URL della versione', ($jsonPagina['url'] ?? '') === 'pagina-salvata.php?id=' . $idSessione . '&versione=1');
+        verifica(
+            'API salva pagina: dati della versione per l editor',
+            ($jsonPagina['versione_salvata']['etichetta'] ?? '') === 'Versione 1'
+            && str_starts_with((string) ($jsonPagina['versione_salvata']['descrizione'] ?? ''), 'Versione 1, salvata il ')
+        );
         verifica('API salva pagina: nessun errore PHP', risposta_senza_errori_php($risposta));
-        $fileSalvato = $cartellaPagineTest . DIRECTORY_SEPARATOR . 'sessione-' . $idSessione . '.html';
+        $fileSalvato = $cartellaPagineTest . DIRECTORY_SEPARATOR . 'sessione-' . $idSessione . '-v1.html';
         $contenutoSalvato = is_file($fileSalvato) ? (string) file_get_contents($fileSalvato) : '';
         verifica('API salva pagina: file scritto e ripulito', str_contains($contenutoSalvato, 'Titolo più leggibile') && !str_contains($contenutoSalvato, 'alert('));
 
@@ -1582,11 +1661,40 @@ try {
         verifica('Pagina salvata: mostra le modifiche', str_contains($risposta['corpo'], 'font-size: 30px') && str_contains($risposta['corpo'], 'Titolo più leggibile'));
         verifica('Pagina salvata: risorse dalla pagina originale', str_contains($risposta['corpo'], '<base href="' . $urlLocale . '">'));
 
+        $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', [
+            'sessione_id' => $idSessione,
+            'html' => str_replace('Titolo più leggibile', 'Titolo della versione due', $htmlDaSalvare),
+        ]);
+        verifica('API salva pagina: secondo salvataggio crea la versione 2', $risposta['stato'] === 201 && ($risposta['json']['versione'] ?? 0) === 2);
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idSessione . '&versione=1');
+        verifica('Pagina salvata: la versione 1 si riapre invariata', $risposta['stato'] === 200 && str_contains($risposta['corpo'], 'Titolo più leggibile') && !str_contains($risposta['corpo'], 'versione due'));
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idSessione);
+        verifica('Pagina salvata: senza numero mostra l ultima versione', $risposta['stato'] === 200 && str_contains($risposta['corpo'], 'Titolo della versione due'));
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idSessione . '&versione=7');
+        verifica('Pagina salvata: versione inesistente 404', $risposta['stato'] === 404 && str_contains($risposta['corpo'], 'non esiste'));
+        $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idSessione . '&versione=../1');
+        verifica('Pagina salvata: versione manipolata 422', $risposta['stato'] === 422);
+
         $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione);
-        verifica('Editor con salvataggio: anteprima della copia salvata', str_contains($risposta['corpo'], 'src="pagina-salvata.php?id=' . $idSessione . '&amp;v='));
-        verifica('Editor con salvataggio: messaggio versione salvata', str_contains($risposta['corpo'], 'Stai modificando la versione salvata'));
-        verifica('Editor con salvataggio: link alla copia visibile', preg_match('/id="apri-pagina-salvata"[^>]*hidden/s', $risposta['corpo']) === 0);
-        verifica('Editor con salvataggio: nessun errore PHP', risposta_senza_errori_php($risposta));
+        verifica('Editor con versioni: anteprima dell ultima versione', str_contains($risposta['corpo'], 'src="pagina-salvata.php?id=' . $idSessione . '&amp;versione=2"'));
+        verifica('Editor con versioni: messaggio versione aperta', str_contains($risposta['corpo'], 'Versione 2, salvata il '));
+        verifica('Editor con versioni: link alla versione visibile', preg_match('/id="apri-pagina-salvata"[^>]*hidden/s', $risposta['corpo']) === 0);
+        verifica(
+            'Editor con versioni: pulsanti Originale, Versione 1 e Versione 2 visibili',
+            str_contains($risposta['corpo'], '>Originale</button>')
+            && preg_match('/data-versione="1"[^>]*aria-pressed="false"[^>]*>Versione 1 /s', $risposta['corpo']) === 1
+            && preg_match('/data-versione="2"[^>]*aria-pressed="true"[^>]*>Versione 2 /s', $risposta['corpo']) === 1
+            && preg_match('/id="nessuna-versione"[^>]*hidden/s', $risposta['corpo']) === 1
+        );
+        verifica('Editor con versioni: nessun errore PHP', risposta_senza_errori_php($risposta));
+
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione . '&versione=1');
+        verifica('Editor: riapre la versione richiesta', str_contains($risposta['corpo'], 'src="pagina-salvata.php?id=' . $idSessione . '&amp;versione=1"') && preg_match('/data-versione="1"[^>]*aria-pressed="true"/s', $risposta['corpo']) === 1);
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione . '&versione=originale');
+        verifica('Editor: riapre l originale anche con versioni salvate', str_contains($risposta['corpo'], 'src="' . $urlLocale . '"') && preg_match('/data-versione="0"[^>]*aria-pressed="true"/s', $risposta['corpo']) === 1);
+        $risposta = richiesta_api($portaApi, 'GET', '/editor.php?id=' . $idSessione . '&versione=99');
+        verifica('Editor: versione inesistente apre l ultima con avviso', str_contains($risposta['corpo'], 'versione=2"') && str_contains($risposta['corpo'], 'La versione richiesta non esiste'));
+        verifica('Editor: versione inesistente senza errori PHP', risposta_senza_errori_php($risposta));
 
         $risposta = richiesta_api($portaApi, 'GET', '/pagina-salvata.php?id=' . $idApi);
         verifica('Pagina salvata assente: status 404', $risposta['stato'] === 404 && str_contains($risposta['corpo'], 'non ha ancora una pagina salvata'));
@@ -1607,7 +1715,7 @@ try {
         $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => 999999, 'html' => $htmlDaSalvare]);
         verifica('API salva pagina sessione inesistente: status 404', $risposta['stato'] === 404);
         $risposta = richiesta_api($portaApi, 'POST', '/api/salva-pagina.php', ['sessione_id' => $idEsterno, 'html' => $htmlDaSalvare]);
-        verifica('API salva pagina URL esterno: status 422', $risposta['stato'] === 422 && !is_file($cartellaPagineTest . DIRECTORY_SEPARATOR . 'sessione-' . $idEsterno . '.html'));
+        verifica('API salva pagina URL esterno: status 422', $risposta['stato'] === 422 && elenca_versioni_pagina($idEsterno) === []);
         $risposta = richiesta_api($portaApi, 'GET', '/api/salva-pagina.php');
         verifica('API salva pagina: metodo GET rifiutato', $risposta['stato'] === 405);
         verifica('API salva pagina: errori senza warning PHP', risposta_senza_errori_php($risposta));

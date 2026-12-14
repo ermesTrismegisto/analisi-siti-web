@@ -97,7 +97,10 @@ function notebook_codice_impostazioni(array $sessione): string
         $righe[] = $nome . ' = ' . $valore;
     }
 
-    $etichette = metriche_etichette_tipi() + ['salva_pagina' => 'Salvataggio pagina'];
+    $etichette = metriche_etichette_tipi() + [
+        'salva_pagina' => 'Salvataggio pagina',
+        'apri_versione' => 'Apertura versione',
+    ];
     $righe[] = '';
     $righe[] = 'TIPI_AZIONE = ' . notebook_lista_python(metriche_tipi_azione());
     $righe[] = 'ETICHETTE_TIPI = ' . notebook_dizionario_python($etichette);
