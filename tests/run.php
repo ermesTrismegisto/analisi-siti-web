@@ -372,13 +372,25 @@ verifica(
     && str_contains($jsEditor, 'gestoreVersioni.mostraNuovaVersione(versione)')
 );
 verifica(
-    'CSS: anteprima dell editor quasi a piena pagina con pannello comandi accanto',
-    str_contains($css, '.pagina-editor .contenitore {')
-    && str_contains($css, 'width: min(100% - 2rem, 2000px)')
-    && str_contains($css, '--altezza-editor: max(480px, calc(100vh - 2rem))')
-    && preg_match('/\.pagina-editor \.pannello-comandi \{[^}]*position: sticky;[^}]*max-height: var\(--altezza-editor\);[^}]*overflow-y: auto;/s', $css) === 1
+    'CSS: editor a piena pagina con barra compatta e pannello comandi accanto',
+    str_contains($css, 'width: calc(100% - 2 * var(--margine-editor))')
+    && preg_match('/\.spazio-lavoro \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*height: calc\(100dvh - 2 \* var\(--margine-editor\)\);/s', $css) === 1
+    && preg_match('/\.spazio-lavoro \.area-editor \{[^}]*flex: 1 1 auto;[^}]*grid-template-rows: minmax\(0, 1fr\);/s', $css) === 1
+    && preg_match('/\.spazio-lavoro \.pannello-comandi \{[^}]*overflow-y: auto;/s', $css) === 1
     && str_contains($css, 'grid-template-columns: minmax(0, 1fr) 320px')
+    && preg_match('/\.elenco-versioni \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/s', $css) === 1
     && str_contains($editor, '<body class="pagina-editor">')
+);
+verifica(
+    'Editor: barra di salvataggio e area di lavoro nello stesso spazio a piena pagina',
+    preg_match('/<div class="spazio-lavoro">\s*<header class="barra-salvataggio"[^>]*>\s*<h1 class="titolo-barra">Editor visuale<\/h1>/', $editor) === 1
+    && substr_count($editor, '<h1') === 2
+    && substr_count($editor, 'href="index.php">Nuova sessione</a>') === 2
+    && str_contains($editor, 'aria-label="Dati della sessione"')
+    && str_contains($editor, 'aria-label="Apri la versione in una nuova scheda"')
+    && str_contains($editor, 'aria-label="Apri l\'originale in una nuova scheda"')
+    && strpos($editor, 'class="spazio-lavoro"') < strpos($editor, 'id="editor"')
+    && strpos($editor, 'id="editor"') < strpos($editor, 'id="cruscotto"')
 );
 verifica(
     'CSS: pulsanti delle versioni da 44 px e versione aperta evidenziata',

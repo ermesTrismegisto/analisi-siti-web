@@ -368,3 +368,26 @@ Piano di sviluppo della versione 2. Sostituisce il MVP v1 (passi 0-7 completati 
 - Mobile 360 px: anteprima 326×555 px, pannello sotto, nessuno scroll orizzontale.
 
 **Stato:** fatto
+
+## Passo 12 — Editor a piena pagina come Google Sites
+
+**Obiettivo:** vedere subito, appena si apre l'editor, la pagina da modificare grande quasi quanto lo schermo, come in Google Sites.
+
+**File coinvolti:** `editor.php`, `css/stile.css`, `tests/run.php`.
+
+**Funzionamento:**
+- L'intestazione grande, la barra della sessione e la barra di salvataggio diventano una sola barra compatta in alto: titolo "Editor visuale", pseudonimo e pagina, "Stai modificando…", pulsanti delle versioni su una riga (scorrono in orizzontale se sono tante), "Salva nuova versione", "Apri versione ↗", "Apri originale ↗", "Nuova sessione". I due link hanno `aria-label` con il testo completo ("… in una nuova scheda").
+- Barra e area di lavoro stanno in `.spazio-lavoro`, alto quanto la finestra (`100dvh`, minimo 480 px); l'anteprima prende tutto lo spazio rimasto, il pannello dei comandi resta a destra (320 px) e scorre al suo interno. Margini esterni di 0,5 rem.
+- Il cruscotto resta sotto l'area di lavoro.
+- Sotto gli 800 px: barra a più righe, anteprima alta il 75% dello schermo, pannello sotto; sotto i 420 px "Salva nuova versione" a tutta larghezza e gli altri pulsanti due per riga (tutti alti almeno 44 px).
+- Se la sessione non è valida resta l'intestazione normale con il messaggio di errore.
+
+**Test automatico:** CSS dello spazio di lavoro a piena finestra (flex in colonna, `100dvh`, riga della griglia `minmax(0, 1fr)`, pannello con scorrimento interno, versioni su una riga); markup con barra e area di lavoro dentro `.spazio-lavoro`, un solo titolo `h1` per caso, link con `aria-label`, cruscotto dopo l'editor.
+
+**Verifica eseguita:**
+- `php tests/run.php`: 441 verifiche, 0 fallite.
+- Ego Lite su Apache di XAMPP (copia in htdocs), sessione #25: anteprima visibile subito da 1006×629 px a 1366×768 (prima iniziava a circa 350 px dall'alto), 1559×992 a 1920×1080, 919×581 a 1280×720; barra alta 62 px a 1920 e 113 px a 1366; nessuno scroll orizzontale. Selezionando il titolo il pannello (1488 px di contenuto) scorre al suo interno accanto all'anteprima.
+- Mobile 360 px: barra 349 px, anteprima 342×555 px, pulsanti alti almeno 44 px, nessuno scroll orizzontale.
+- Nota: il server interno di PHP (`php -S`) su questo computer troncava `bootstrap.min.css`; la verifica è stata fatta con Apache.
+
+**Stato:** fatto

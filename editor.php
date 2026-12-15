@@ -80,15 +80,17 @@ function scegli_versione_attiva(array $versioni, mixed $richiesta): array
     <link rel="stylesheet" href="css/stile.css">
 </head>
 <body class="pagina-editor">
-    <header class="intestazione">
-        <div class="contenitore intestazione-editor">
-            <div>
-                <h1>Editor visuale</h1>
-                <p>Modifica la pagina senza scrivere codice.</p>
+    <?php if ($errore !== ''): ?>
+        <header class="intestazione">
+            <div class="contenitore intestazione-editor">
+                <div>
+                    <h1>Editor visuale</h1>
+                    <p>Modifica la pagina senza scrivere codice.</p>
+                </div>
+                <a class="pulsante pulsante-secondario" href="index.php">Nuova sessione</a>
             </div>
-            <a class="pulsante pulsante-secondario" href="index.php">Nuova sessione</a>
-        </div>
-    </header>
+        </header>
+    <?php endif; ?>
 
     <main class="contenitore">
         <?php if ($errore !== ''): ?>
@@ -98,39 +100,23 @@ function scegli_versione_attiva(array $versioni, mixed $richiesta): array
                 <a class="pulsante" href="index.php">Torna alla home</a>
             </section>
         <?php else: ?>
-            <section class="barra-sessione" aria-label="Dati della sessione">
-                <span><strong>Pseudonimo:</strong> <?= h((string) $sessione['pseudonimo']) ?></span>
-                <span class="url-sessione"><strong>Pagina:</strong> <?= h((string) $sessione['url']) ?></span>
-            </section>
-
-            <section class="barra-salvataggio" id="barra-salvataggio" aria-labelledby="titolo-salvataggio">
+            <div class="spazio-lavoro">
+            <header class="barra-salvataggio" id="barra-salvataggio" aria-labelledby="titolo-salvataggio">
+                <h1 class="titolo-barra">Editor visuale</h1>
+                <h2 id="titolo-salvataggio" class="visually-hidden">Salva e riapri le versioni</h2>
                 <div class="testo-salvataggio">
-                    <h2 id="titolo-salvataggio">Salva e riapri le versioni</h2>
+                    <p class="barra-sessione" aria-label="Dati della sessione">
+                        <span><strong>Pseudonimo:</strong> <?= h((string) $sessione['pseudonimo']) ?></span>
+                        <span class="url-sessione" title="<?= h((string) $sessione['url']) ?>"><strong>Pagina:</strong> <?= h((string) $sessione['url']) ?></span>
+                    </p>
                     <p id="versione-pagina" class="nota">
                         Stai modificando:
                         <strong id="nome-versione-attiva"><?= $versioneAttiva === null ? 'la pagina originale' : h($versioneAttiva['descrizione']) ?></strong>.
                     </p>
                     <p id="stato-pagina" class="stato-salvataggio" role="status" aria-live="polite"><?= h($avvisoVersione) ?></p>
                 </div>
-                <div class="azioni-salvataggio">
-                    <button type="button" id="salva-pagina" class="pulsante">Salva nuova versione</button>
-                    <a
-                        id="apri-pagina-salvata"
-                        class="pulsante pulsante-secondario pulsante-piccolo"
-                        href="<?= $versioneAttiva !== null ? h($versioneAttiva['url']) : '#' ?>"
-                        target="_blank"
-                        rel="noopener"
-                        <?= $versioneAttiva === null ? 'hidden' : '' ?>
-                    >Apri la versione in una nuova scheda</a>
-                    <a
-                        class="pulsante pulsante-secondario pulsante-piccolo"
-                        href="<?= $urlOriginale ?>"
-                        target="_blank"
-                        rel="noopener"
-                    >Apri l'originale in una nuova scheda</a>
-                </div>
                 <div class="versioni-pagina">
-                    <h3 id="titolo-versioni">Riapri nell'editor</h3>
+                    <h3 id="titolo-versioni">Riapri nell'editor:</h3>
                     <ul id="elenco-versioni" class="elenco-versioni" aria-labelledby="titolo-versioni">
                         <li>
                             <button
@@ -159,7 +145,29 @@ function scegli_versione_attiva(array $versioni, mixed $richiesta): array
                         Nessuna versione salvata: premi «Salva nuova versione» per conservare le modifiche.
                     </p>
                 </div>
-            </section>
+                <div class="azioni-salvataggio">
+                    <button type="button" id="salva-pagina" class="pulsante">Salva nuova versione</button>
+                    <a
+                        id="apri-pagina-salvata"
+                        class="pulsante pulsante-secondario pulsante-piccolo"
+                        href="<?= $versioneAttiva !== null ? h($versioneAttiva['url']) : '#' ?>"
+                        target="_blank"
+                        rel="noopener"
+                        <?= $versioneAttiva === null ? 'hidden' : '' ?>
+                        aria-label="Apri la versione in una nuova scheda"
+                        title="Apri la versione in una nuova scheda"
+                    >Apri versione ↗</a>
+                    <a
+                        class="pulsante pulsante-secondario pulsante-piccolo"
+                        href="<?= $urlOriginale ?>"
+                        target="_blank"
+                        rel="noopener"
+                        aria-label="Apri l'originale in una nuova scheda"
+                        title="Apri l'originale in una nuova scheda"
+                    >Apri originale ↗</a>
+                    <a class="pulsante pulsante-secondario pulsante-piccolo" href="index.php">Nuova sessione</a>
+                </div>
+            </header>
 
             <section class="area-editor" id="editor" data-sessione="<?= (int) $sessione['id'] ?>">
                 <div class="anteprima-editor">
@@ -318,6 +326,7 @@ function scegli_versione_attiva(array $versioni, mixed $richiesta): array
                     <p class="nota">Sessione <strong>#<?= (int) $sessione['id'] ?></strong></p>
                 </aside>
             </section>
+            </div>
 
             <section class="cruscotto" id="cruscotto" data-sessione="<?= (int) $sessione['id'] ?>" aria-labelledby="titolo-cruscotto" aria-busy="true">
                 <div class="intestazione-cruscotto">

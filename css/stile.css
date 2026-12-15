@@ -199,29 +199,46 @@ main.contenitore {
     border-radius: var(--raggio);
 }
 
-/* Editor quasi a piena pagina: l'anteprima occupa l'altezza della finestra
-   e il pannello dei comandi resta accanto, con scorrimento interno. */
-.pagina-editor .contenitore {
-    width: min(100% - 2rem, 2000px);
-}
-
+/* Editor a piena pagina, come Google Sites: intestazione e barra compatte,
+   l'area di lavoro riempie la finestra e il pannello dei comandi resta accanto. */
 .pagina-editor {
-    --altezza-editor: max(480px, calc(100vh - 2rem));
+    --margine-editor: 0.5rem;
 }
 
-.pagina-editor .area-editor {
-    scroll-margin-top: 1rem;
+.pagina-editor .contenitore {
+    width: calc(100% - 2 * var(--margine-editor));
 }
 
-.pagina-editor .anteprima-editor,
-.pagina-editor .anteprima-editor iframe {
-    height: var(--altezza-editor);
+.pagina-editor main.contenitore {
+    padding-top: var(--margine-editor);
 }
 
-.pagina-editor .pannello-comandi {
-    position: sticky;
-    top: 1rem;
-    max-height: var(--altezza-editor);
+.spazio-lavoro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--margine-editor);
+    height: calc(100vh - 2 * var(--margine-editor));
+    height: calc(100dvh - 2 * var(--margine-editor));
+    min-height: 480px;
+    margin-bottom: 1rem;
+}
+
+.spazio-lavoro .area-editor {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    gap: var(--margine-editor);
+    align-items: stretch;
+}
+
+.spazio-lavoro .anteprima-editor,
+.spazio-lavoro .anteprima-editor iframe {
+    height: 100%;
+    min-height: 0;
+}
+
+.spazio-lavoro .pannello-comandi {
+    max-height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
 }
@@ -433,14 +450,32 @@ main.contenitore {
     }
 
     /* Su smartphone il pannello va sotto l'anteprima: niente altezza fissa. */
-    .pagina-editor {
-        --altezza-editor: max(360px, 75vh);
+    .spazio-lavoro {
+        height: auto;
+        min-height: 0;
     }
 
-    .pagina-editor .pannello-comandi {
-        position: static;
+    .spazio-lavoro .area-editor {
+        grid-template-rows: auto;
+    }
+
+    .spazio-lavoro .anteprima-editor,
+    .spazio-lavoro .anteprima-editor iframe {
+        height: max(360px, 75vh);
+    }
+
+    .spazio-lavoro .pannello-comandi {
         max-height: none;
         overflow-y: visible;
+    }
+
+    .versioni-pagina,
+    .elenco-versioni {
+        flex-wrap: wrap;
+    }
+
+    .testo-salvataggio .barra-sessione {
+        flex-wrap: wrap;
     }
 }
 
@@ -698,28 +733,54 @@ main.contenitore {
     }
 }
 
-/* Barra per salvare la pagina modificata */
+/* Barra per salvare e riaprire le versioni: compatta, sopra l'area di lavoro. */
 .barra-salvataggio {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem 1rem;
+    gap: 0.4rem 1rem;
+    padding: 0.4rem 0.75rem;
     background: #ffffff;
     border: 2px solid var(--colore-primario);
     border-radius: var(--raggio);
 }
 
-.barra-salvataggio h2 {
-    margin-bottom: 0.25rem;
-    font-size: 1.1rem;
+.titolo-barra {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--colore-primario);
 }
 
 .testo-salvataggio {
-    flex: 1 1 260px;
+    flex: 1 1 220px;
     min-width: 0;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+.testo-salvataggio p {
+    margin: 0;
+}
+
+.testo-salvataggio .barra-sessione {
+    display: flex;
+    gap: 0 1rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #475569;
+}
+
+.testo-salvataggio .url-sessione {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .testo-salvataggio .stato-salvataggio:empty {
@@ -729,7 +790,8 @@ main.contenitore {
 .azioni-salvataggio {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.4rem;
+    margin-left: auto;
 }
 
 .azioni-salvataggio .pulsante {
@@ -743,35 +805,45 @@ main.contenitore {
 
 /* Versioni della pagina: sempre visibili, la versione aperta è evidenziata. */
 .versioni-pagina {
-    flex: 1 1 100%;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--colore-bordo);
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
 }
 
 .versioni-pagina h3 {
-    margin-bottom: 0.5rem;
-    font-size: 1rem;
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.versioni-pagina .nota {
+    font-size: 0.85rem;
 }
 
 .elenco-versioni {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    max-height: 12rem;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    min-width: 0;
     margin: 0;
-    padding: 0;
-    overflow-y: auto;
+    padding: 0 0 2px;
+    overflow-x: auto;
     list-style: none;
 }
 
 .pulsante-versione {
     display: inline-flex;
+    flex: 0 0 auto;
+    white-space: nowrap;
     align-items: center;
     gap: 0.4rem;
     min-width: var(--target-minimo);
     min-height: var(--target-minimo);
-    padding: 0.5rem 0.9rem;
+    padding: 0.35rem 0.75rem;
     font: inherit;
+    font-size: 0.9rem;
     font-weight: 700;
     color: var(--colore-primario);
     background: #ffffff;
@@ -804,9 +876,19 @@ main.contenitore {
 }
 
 @media (max-width: 420px) {
+    /* Su smartphone: "Salva" a tutta larghezza, gli altri pulsanti due per riga. */
     .azioni-salvataggio {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         width: 100%;
-        flex-direction: column;
+    }
+
+    .azioni-salvataggio #salva-pagina {
+        grid-column: 1 / -1;
+    }
+
+    .azioni-salvataggio .pulsante {
+        padding-inline: 0.5rem;
     }
 
     .elenco-versioni li,
